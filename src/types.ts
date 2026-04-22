@@ -1,6 +1,11 @@
 export type Bindings = {
   DB: D1Database
   JWT_SECRET: string
+  OPENAI_API_KEY?: string
+  OPENAI_MODEL?: string        // 기본: gpt-4o-mini
+  OPENAI_BASE_URL?: string     // 기본: https://api.openai.com/v1
+  AI_DAILY_BUDGET_USD?: string // 1일 전체 한도 (기본: 5)
+  AI_USER_DAILY_LIMIT?: string // 1인 1일 호출 한도 (기본: 20)
 }
 
 export type Variables = {

@@ -1,0 +1,19 @@
+# ===== AI-BIO LMS 로컬 개발 환경변수 예시 =====
+# 실제 .dev.vars 파일은 .gitignore에 포함되어 있습니다.
+# 이 파일을 .dev.vars로 복사한 뒤 실제 값을 채워 사용하세요.
+
+# JWT 서명 시크릿 (임의의 긴 랜덤 문자열)
+JWT_SECRET=change-this-to-a-long-random-string
+
+# OpenAI API 키 (sk-로 시작). 없으면 AI 기능은 데모 모드로 동작합니다.
+OPENAI_API_KEY=
+
+# 사용할 모델 (기본: gpt-4o-mini, 비용 절감)
+OPENAI_MODEL=gpt-4o-mini
+
+# (선택) 대체 엔드포인트 (Azure OpenAI 등)
+OPENAI_BASE_URL=https://api.openai.com/v1
+
+# AI 비용 가드
+AI_DAILY_BUDGET_USD=5
+AI_USER_DAILY_LIMIT=20

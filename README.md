@@ -45,6 +45,23 @@
 ### 🛠 관리자
 - ✅ 관리자 대시보드 (사용자·수강·콘텐츠 통계)
 - ✅ **비디오 CMS** (챕터별 비디오 제공자/ID/URL/썸네일/자막/Colab 링크 편집 모달)
+- ✅ **AI 모니터링 대시보드** (`/admin/ai`) — 총 호출·토큰·비용, 기능별·일별·TOP10 사용자, 최근 20건 로그
+
+### 🤖 AI 기능 통합 (v1.3 - 2026-04-22 업데이트)
+- ✅ **OpenAI Chat Completions 클라이언트** (Cloudflare Workers fetch 기반, SDK 불필요)
+  - 기본 모델 `gpt-4o-mini` (환경변수로 변경 가능), JSON 응답 모드, 30초 타임아웃
+  - API 키 미설정 시 자동 **DEMO 모드** (샘플 응답 반환, 개발 중에도 UI 테스트 가능)
+- ✅ **서술형 AI 채점** (`/api/ai/essay/grade`)
+  - 8개 챕터 기본 서술형 문항 시드, 루브릭 기반 100점 환산 채점
+  - 강점·개선점·모범답안 자동 생성, 통과 시 챕터 진도 80% 자동 반영
+- ✅ **AI 코드 리뷰** (`/api/ai/code/review`)
+  - Pyodide 편집기 하단 "AI 리뷰 받기" 버튼으로 제출
+  - 별점(1-5) + 심각도별 이슈 리스트 + 개선된 코드 제시
+- ✅ **학습 도우미 챗봇** (`/api/ai/chat/message`)
+  - 사이드바 모달, 현재 챕터 맥락(제목/목표/설명) 자동 주입
+  - 세션 지속 대화, 최근 12개 메시지 히스토리 관리, 부정행위 방지 시스템 프롬프트
+- ✅ **비용 가드**: 1인 1일 20회 + 전체 1일 $5 예산 한도 (환경변수로 조정)
+- ✅ **전체 AI 호출 로그**: `ai_usage_log` 테이블에 기능·모델·토큰·비용·성공 여부 기록
 
 ### 🎥 비디오 플랫폼 통합 (v1.2 - 2026-04-22 업데이트)
 - ✅ **멀티 플랫폼 지원**: YouTube / Vimeo / Cloudflare Stream / 직접 URL
@@ -80,6 +97,17 @@
 | `GET /api/video/progress/:chapterId` | 비디오 이어보기 정보 조회 | 로그인 필요 |
 | `PUT /api/admin/chapters/:id/video` | 챕터 비디오 정보 수정 | admin/instructor |
 | `GET /admin/content` | 비디오 CMS (챕터별 편집 모달) | admin |
+| `GET /admin/ai` | AI 사용량/비용 모니터링 대시보드 | admin |
+| `GET /api/ai/status` | AI 활성화 상태 조회 | 공개 |
+| `POST /api/ai/essay/grade` | 서술형 답안 AI 채점 | 로그인 필요 |
+| `GET /api/ai/essay/submissions/:qid` | 내 서술형 제출 이력 | 로그인 필요 |
+| `POST /api/ai/code/review` | AI 코드 리뷰 | 로그인 필요 |
+| `GET /api/ai/code/reviews` | 내 코드 리뷰 이력 | 로그인 필요 |
+| `GET /api/ai/code/review/:id` | 코드 리뷰 상세 | 로그인 필요 |
+| `POST /api/ai/chat/message` | 챗봇 메시지 전송 | 로그인 필요 |
+| `GET /api/ai/chat/sessions` | 내 챗봇 세션 목록 | 로그인 필요 |
+| `GET /api/ai/chat/session/:id` | 세션 메시지 히스토리 | 로그인 필요 |
+| `DELETE /api/ai/chat/session/:id` | 세션 삭제 | 로그인 필요 |
 | `GET /community` | 커뮤니티 목록 | 공개 |
 | `GET /community/new` | 새 글 작성 | 로그인 필요 |
 | `GET /community/post/:id` | 게시글 상세 | 공개 |
@@ -97,9 +125,10 @@
 
 ## Data Architecture
 - **Storage**: Cloudflare D1 (SQLite)
-- **Tables**: `users`, `courses`, `modules`, `chapters`, `lessons`, `enrollments`, `progress`, `quizzes`, `quiz_questions`, `quiz_attempts`, `posts`, `comments`, `instructors`, `faqs`, `certificates`, `video_progress`, `video_events`
+- **Tables**: `users`, `courses`, `modules`, `chapters`, `lessons`, `enrollments`, `progress`, `quizzes`, `quiz_questions`, `quiz_attempts`, `posts`, `comments`, `instructors`, `faqs`, `certificates`, `video_progress`, `video_events`, `essay_questions`, `essay_submissions`, `code_reviews`, `chat_sessions`, `chat_messages`, `ai_usage_log`
 - **Video columns**: `chapters.video_provider` (youtube|vimeo|cloudflare_stream|direct|none), `video_id`, `video_duration_seconds`, `captions_url`, `preview_seconds`, `thumbnail_url`
-- **Migrations**: `0001_initial_schema.sql`, `0002_video_platform.sql`, `0003_seed_videos.sql`
+- **Migrations**: `0001_initial_schema.sql`, `0002_video_platform.sql`, `0003_seed_videos.sql`, `0004_ai_features.sql`, `0005_seed_essays.sql`
+- **AI Integration**: OpenAI Chat Completions API (`gpt-4o-mini` 기본), fetch 기반 래퍼 `src/utils/openai.ts`
 - **Auth**: JWT (HS256) stored in HttpOnly cookie `auth_token`, 7-day expiry
 
 ## 기술 스택
@@ -112,8 +141,9 @@
 
 ## 미구현 / 추후 진행 (Phase 2+)
 - [x] ~~비디오 스트리밍(Cloudflare Stream 연동)~~ → ✅ v1.2에서 멀티 플랫폼(YouTube/Vimeo/CF Stream/직접) 완료
+- [x] ~~AI 기반 서술형 자동 채점 (OpenAI API)~~ → ✅ v1.3에서 서술형 채점·코드 리뷰·챗봇 완료
 - [ ] HLS/DASH 적응형 스트리밍 최적화 (Cloudflare Stream 실제 UID 연결 필요)
-- [ ] AI 기반 서술형 자동 채점 (OpenAI API)
+- [ ] AI 답변 스트리밍 (SSE) — 챗봇 응답 실시간 출력
 - [ ] 인증서 PDF 자동 발급 (jsPDF)
 - [ ] 실제 결제 연동 (Stripe/토스페이먼츠)
 - [ ] 멘토 예약 시스템
@@ -148,5 +178,21 @@ pm2 logs webapp --nostream  # 로그 확인
 ## Deployment
 - **Platform**: Cloudflare Pages (예정)
 - **Status**: ✅ Development active (sandbox)
-- **Tech Stack**: Hono + TypeScript + Tailwind + D1
-- **Last Updated**: 2026-04-22 (v1.2.0 — 비디오 플랫폼 통합)
+- **Tech Stack**: Hono + TypeScript + Tailwind + D1 + OpenAI
+- **Last Updated**: 2026-04-22 (v1.3.0 — AI 기능 통합)
+
+## 환경변수 (Cloudflare Pages secrets)
+로컬 개발은 `.dev.vars`, 프로덕션은 `wrangler pages secret put`로 설정합니다.
+| 변수 | 필수 | 기본값 | 설명 |
+|------|------|--------|------|
+| `JWT_SECRET` | ✅ | - | JWT 서명용 랜덤 문자열 |
+| `OPENAI_API_KEY` | ❌ | - | OpenAI API 키 (미설정 시 DEMO 모드) |
+| `OPENAI_MODEL` | ❌ | `gpt-4o-mini` | 사용할 모델 |
+| `OPENAI_BASE_URL` | ❌ | `https://api.openai.com/v1` | 대체 엔드포인트 (Azure 등) |
+| `AI_DAILY_BUDGET_USD` | ❌ | `5` | 일일 전체 AI 비용 한도 |
+| `AI_USER_DAILY_LIMIT` | ❌ | `20` | 1인 1일 AI 호출 한도 |
+
+```bash
+# 프로덕션 배포 시 AI 키 설정
+npx wrangler pages secret put OPENAI_API_KEY --project-name <project>
+```

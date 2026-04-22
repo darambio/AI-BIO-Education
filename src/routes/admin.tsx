@@ -152,12 +152,13 @@ adminRoutes.get('/', async (c) => {
         </div>
 
         {/* 빠른 액션 */}
-        <div class="grid md:grid-cols-4 gap-4">
+        <div class="grid md:grid-cols-3 lg:grid-cols-5 gap-4">
           {[
             { href: '/admin/users', icon: 'fa-users', label: '사용자 관리' },
             { href: '/admin/enrollments', icon: 'fa-graduation-cap', label: '수강신청 관리' },
             { href: '/admin/content', icon: 'fa-book', label: '콘텐츠 관리' },
             { href: '/admin/analytics', icon: 'fa-chart-pie', label: '데이터 분석' },
+            { href: '/admin/ai', icon: 'fa-robot', label: 'AI 모니터링' },
           ].map(a => (
             <a href={a.href} class="bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 hover:border-primary hover:shadow-lg transition text-center">
               <div class="w-12 h-12 mx-auto mb-2 rounded-lg bg-accent dark:bg-primary-900/30 text-primary flex items-center justify-center text-xl">
@@ -698,3 +699,244 @@ adminRoutes.get('/analytics', async (c) => {
     { title: '데이터 분석' }
   )
 })
+
+// ============ AI 사용량 / 비용 모니터링 ============
+adminRoutes.get("/ai", async (c) => {
+  const user = c.get("user")!
+  const db = c.env.DB
+
+  // 전체 통계
+  const totalStats = await db.prepare(`
+    SELECT
+      COUNT(*) AS total_calls,
+      COUNT(CASE WHEN success=1 THEN 1 END) AS success_calls,
+      COUNT(CASE WHEN success=0 THEN 1 END) AS failed_calls,
+      COALESCE(SUM(total_tokens), 0) AS total_tokens,
+      COALESCE(SUM(cost_usd), 0) AS total_cost,
+      COUNT(DISTINCT user_id) AS unique_users
+    FROM ai_usage_log
+  `).first<any>()
+
+  // 기능별 통계
+  const byFeature = await db.prepare(`
+    SELECT feature, COUNT(*) AS calls,
+      COALESCE(SUM(total_tokens),0) AS tokens,
+      COALESCE(SUM(cost_usd),0) AS cost
+    FROM ai_usage_log GROUP BY feature
+  `).all()
+
+  // 최근 7일 일별
+  const byDay = await db.prepare(`
+    SELECT DATE(created_at) AS day, COUNT(*) AS calls,
+      COALESCE(SUM(total_tokens),0) AS tokens,
+      COALESCE(SUM(cost_usd),0) AS cost
+    FROM ai_usage_log
+    WHERE created_at >= datetime("now", "-7 days")
+    GROUP BY DATE(created_at) ORDER BY day DESC
+  `).all()
+
+  // TOP 사용자
+  const topUsers = await db.prepare(`
+    SELECT l.user_id, u.name, u.email, COUNT(*) AS calls,
+      COALESCE(SUM(l.total_tokens),0) AS tokens,
+      COALESCE(SUM(l.cost_usd),0) AS cost
+    FROM ai_usage_log l LEFT JOIN users u ON u.id = l.user_id
+    WHERE l.user_id IS NOT NULL
+    GROUP BY l.user_id
+    ORDER BY cost DESC, calls DESC LIMIT 10
+  `).all()
+
+  // 최근 호출 20건
+  const recent = await db.prepare(`
+    SELECT l.*, u.name AS user_name, u.email AS user_email
+    FROM ai_usage_log l LEFT JOIN users u ON u.id = l.user_id
+    ORDER BY l.created_at DESC LIMIT 20
+  `).all()
+
+  const modeEnabled = !!(c.env.OPENAI_API_KEY && c.env.OPENAI_API_KEY.trim() !== "" && c.env.OPENAI_API_KEY !== "demo")
+  const dailyBudget = Number(c.env.AI_DAILY_BUDGET_USD || "5")
+  const userLimit = Number(c.env.AI_USER_DAILY_LIMIT || "20")
+
+  return c.render(
+    <>
+      <Header user={user} current="admin" />
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="flex items-center justify-between mb-6 flex-wrap gap-3">
+          <div>
+            <h1 class="text-3xl font-black text-dark-text dark:text-slate-100">
+              <i class="fa-solid fa-robot text-primary mr-2"></i> AI 모니터링
+            </h1>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">OpenAI 사용량·비용·오류를 실시간 추적합니다.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class={`text-xs px-3 py-1.5 rounded-lg font-bold ${modeEnabled ? "bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300" : "bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300"}`}>
+              {modeEnabled ? <><i class="fa-solid fa-circle-check mr-1"></i> LIVE 모드</> : <><i class="fa-solid fa-flask mr-1"></i> DEMO 모드 (API 키 미설정)</>}
+            </span>
+            <span class="text-xs px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-lg font-mono">
+              {c.env.OPENAI_MODEL || "gpt-4o-mini"}
+            </span>
+          </div>
+        </div>
+
+        {!modeEnabled && (
+          <div class="bg-amber-50 dark:bg-amber-900/20 border border-amber-300 dark:border-amber-800 rounded-xl p-4 mb-6 text-sm text-amber-800 dark:text-amber-300">
+            <i class="fa-solid fa-circle-exclamation mr-1"></i>
+            <strong>DEMO 모드</strong>: AI 기능은 샘플 응답을 반환합니다. 실제 AI 채점을 활성화하려면
+            <code class="mx-1 px-1.5 py-0.5 bg-amber-100 dark:bg-amber-900/40 rounded font-mono text-xs">wrangler pages secret put OPENAI_API_KEY</code>
+            또는 <code class="mx-1 px-1.5 py-0.5 bg-amber-100 dark:bg-amber-900/40 rounded font-mono text-xs">.dev.vars</code>에 키를 설정하세요.
+          </div>
+        )}
+
+        {/* 전체 통계 */}
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
+          <div class="bg-white dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-800">
+            <div class="text-xs text-slate-500 dark:text-slate-400">총 호출</div>
+            <div class="text-2xl font-black text-primary">{totalStats?.total_calls || 0}</div>
+            <div class="text-[10px] text-slate-400">성공 {totalStats?.success_calls || 0} · 실패 {totalStats?.failed_calls || 0}</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-800">
+            <div class="text-xs text-slate-500 dark:text-slate-400">누적 토큰</div>
+            <div class="text-2xl font-black text-secondary">{(totalStats?.total_tokens || 0).toLocaleString()}</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-800">
+            <div class="text-xs text-slate-500 dark:text-slate-400">누적 비용 (USD)</div>
+            <div class="text-2xl font-black text-brand-green">${(totalStats?.total_cost || 0).toFixed(4)}</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-800">
+            <div class="text-xs text-slate-500 dark:text-slate-400">사용자 수</div>
+            <div class="text-2xl font-black text-accent-strong">{totalStats?.unique_users || 0}</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-800">
+            <div class="text-xs text-slate-500 dark:text-slate-400">1일 예산 / 1인 한도</div>
+            <div class="text-sm font-black text-slate-700 dark:text-slate-200">${dailyBudget} / {userLimit}회</div>
+          </div>
+        </div>
+
+        <div class="grid lg:grid-cols-2 gap-6 mb-6">
+          {/* 기능별 */}
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800">
+            <h3 class="font-black text-dark-text dark:text-slate-100 mb-3">기능별 사용량</h3>
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                  <th class="py-2 text-left">기능</th><th class="text-right">호출</th><th class="text-right">토큰</th><th class="text-right">비용 (USD)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(byFeature.results as any[]).length === 0 ? (
+                  <tr><td colspan={4} class="py-4 text-center text-slate-400">아직 사용 내역이 없습니다</td></tr>
+                ) : (byFeature.results as any[]).map((f: any) => {
+                  const labels: any = { essay_grading: "서술형 채점", code_review: "코드 리뷰", chatbot: "챗봇", other: "기타" }
+                  return (
+                    <tr class="border-b border-slate-100 dark:border-slate-800">
+                      <td class="py-2 font-bold">{labels[f.feature] || f.feature}</td>
+                      <td class="text-right font-mono">{f.calls}</td>
+                      <td class="text-right font-mono text-slate-500">{Number(f.tokens).toLocaleString()}</td>
+                      <td class="text-right font-mono text-brand-green">${Number(f.cost).toFixed(4)}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* 일별 */}
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800">
+            <h3 class="font-black text-dark-text dark:text-slate-100 mb-3">최근 7일</h3>
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                  <th class="py-2 text-left">날짜</th><th class="text-right">호출</th><th class="text-right">토큰</th><th class="text-right">비용</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(byDay.results as any[]).length === 0 ? (
+                  <tr><td colspan={4} class="py-4 text-center text-slate-400">최근 7일 내역 없음</td></tr>
+                ) : (byDay.results as any[]).map((d: any) => {
+                  const pct = Math.min(100, (Number(d.cost) / dailyBudget) * 100)
+                  return (
+                    <tr class="border-b border-slate-100 dark:border-slate-800">
+                      <td class="py-2 font-mono text-xs">{d.day}</td>
+                      <td class="text-right font-mono">{d.calls}</td>
+                      <td class="text-right font-mono text-slate-500">{Number(d.tokens).toLocaleString()}</td>
+                      <td class="text-right">
+                        <div class="font-mono text-brand-green">${Number(d.cost).toFixed(4)}</div>
+                        <div class="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1 mt-1">
+                          <div class={`h-full rounded-full ${pct > 80 ? "bg-red-500" : pct > 50 ? "bg-amber-500" : "bg-brand-green"}`} style={`width:${pct}%`}></div>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* TOP 사용자 */}
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 mb-6">
+          <h3 class="font-black text-dark-text dark:text-slate-100 mb-3">TOP 10 사용자 (비용 기준)</h3>
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                <th class="py-2 text-left">#</th><th class="text-left">사용자</th><th class="text-right">호출</th><th class="text-right">토큰</th><th class="text-right">비용</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(topUsers.results as any[]).length === 0 ? (
+                <tr><td colspan={5} class="py-4 text-center text-slate-400">집계된 사용자가 없습니다</td></tr>
+              ) : (topUsers.results as any[]).map((u: any, i: number) => (
+                <tr class="border-b border-slate-100 dark:border-slate-800">
+                  <td class="py-2 font-bold text-slate-400">{i + 1}</td>
+                  <td>
+                    <div class="font-bold">{u.name || "(삭제된 사용자)"}</div>
+                    <div class="text-xs text-slate-500">{u.email}</div>
+                  </td>
+                  <td class="text-right font-mono">{u.calls}</td>
+                  <td class="text-right font-mono text-slate-500">{Number(u.tokens).toLocaleString()}</td>
+                  <td class="text-right font-mono text-brand-green">${Number(u.cost).toFixed(4)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* 최근 호출 */}
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800">
+          <h3 class="font-black text-dark-text dark:text-slate-100 mb-3">최근 AI 호출 (20건)</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs">
+              <thead>
+                <tr class="text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                  <th class="py-2 text-left">시각</th><th class="text-left">사용자</th><th class="text-left">기능</th><th class="text-left">모델</th>
+                  <th class="text-right">토큰</th><th class="text-right">비용</th><th class="text-left">상태</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(recent.results as any[]).length === 0 ? (
+                  <tr><td colspan={7} class="py-4 text-center text-slate-400">호출 내역 없음</td></tr>
+                ) : (recent.results as any[]).map((r: any) => (
+                  <tr class="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/30">
+                    <td class="py-1.5 font-mono text-[10px] text-slate-500">{r.created_at}</td>
+                    <td class="font-bold">{r.user_name || "-"}</td>
+                    <td><span class="text-[10px] px-1.5 py-0.5 bg-primary/10 text-primary rounded font-bold">{r.feature}</span></td>
+                    <td class="font-mono text-[10px]">{r.model}</td>
+                    <td class="text-right font-mono">{Number(r.total_tokens).toLocaleString()}</td>
+                    <td class="text-right font-mono text-brand-green">${Number(r.cost_usd).toFixed(4)}</td>
+                    <td>
+                      {r.success ? <span class="text-green-600"><i class="fa-solid fa-check"></i></span>
+                        : <span class="text-red-500" title={r.error}><i class="fa-solid fa-xmark"></i></span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <Footer />
+    </>,
+    { title: "AI 모니터링" }
+  )
+})
+

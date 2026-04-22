@@ -55,12 +55,26 @@ lmsRoutes.get('/chapter/:id', async (c) => {
 
   // 비디오 이어보기 정보
   let videoProgress: any = null
+  let essayQuestion: any = null
+  let lastEssay: any = null
   if (user) {
     videoProgress = await db.prepare(`
       SELECT current_seconds, max_seconds, completed, playback_speed
       FROM video_progress
       WHERE user_id = ? AND chapter_id = ? AND lesson_id IS NULL
     `).bind(user.id, chapterId).first<any>()
+  }
+
+  // 서술형 문항 (모든 사용자에게 표시, 제출은 로그인 시)
+  essayQuestion = await db.prepare(`
+    SELECT * FROM essay_questions WHERE chapter_id = ? ORDER BY order_num LIMIT 1
+  `).bind(chapterId).first<any>()
+
+  if (user && essayQuestion) {
+    lastEssay = await db.prepare(`
+      SELECT id, ai_score, ai_feedback, status, attempted_at FROM essay_submissions
+      WHERE user_id = ? AND question_id = ? ORDER BY attempted_at DESC LIMIT 1
+    `).bind(user.id, essayQuestion.id).first<any>()
   }
 
   const quiz = await db.prepare(`SELECT * FROM quizzes WHERE chapter_id = ?`).bind(chapterId).first<any>()
@@ -218,7 +232,76 @@ print(f"최대: {expression.max():.2f} ({genes[expression.argmax()]})")
 `}</textarea>
               <div class="bg-black text-green-300 p-4 font-mono text-xs min-h-[120px] max-h-[240px] overflow-auto whitespace-pre" id="py-output">▶ 출력 결과가 여기에 표시됩니다.</div>
             </div>
+
+            {/* AI 코드 리뷰 */}
+            <div class="mt-4 bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 border border-purple-200 dark:border-purple-800 rounded-xl p-4">
+              <div class="flex items-start justify-between gap-3 flex-wrap">
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="w-6 h-6 rounded bg-gradient-to-br from-purple-500 to-pink-500 text-white flex items-center justify-center text-xs">
+                      <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    </span>
+                    <span class="text-sm font-black text-slate-800 dark:text-slate-100">AI 코드 리뷰</span>
+                    <span id="ai-status-badge" class="text-[10px] px-1.5 py-0.5 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded font-bold">확인 중...</span>
+                  </div>
+                  <p class="text-xs text-slate-600 dark:text-slate-400">위 에디터의 코드를 AI에게 리뷰 요청하면 개선점·버그·스타일 피드백을 받을 수 있습니다.</p>
+                </div>
+                {user ? (
+                  <button id="ai-review-btn" type="button" class="px-4 py-2 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white text-sm font-bold rounded-lg shadow">
+                    <i class="fa-solid fa-robot mr-1"></i> AI 리뷰 받기
+                  </button>
+                ) : (
+                  <a href="/login" class="px-4 py-2 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-sm font-bold rounded-lg">로그인 필요</a>
+                )}
+              </div>
+              <div id="ai-review-result" class="hidden mt-3"></div>
+            </div>
           </div>
+
+          {/* 서술형 AI 채점 문제 */}
+          {essayQuestion && (
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <div class="bg-gradient-to-r from-indigo-600 to-purple-600 text-white p-5">
+                <div class="flex items-center gap-2 mb-2">
+                  <span class="text-[10px] font-bold tracking-widest bg-white/20 px-2 py-0.5 rounded">
+                    <i class="fa-solid fa-robot mr-1"></i> AI 채점 서술형
+                  </span>
+                  {lastEssay && (
+                    <span class={`text-[10px] font-bold px-2 py-0.5 rounded ${(lastEssay.ai_score || 0) >= (essayQuestion.passing_score || 70) ? 'bg-green-400/30 text-green-100' : 'bg-red-400/30 text-red-100'}`}>
+                      이전 응시: {lastEssay.ai_score ?? '-'}점
+                    </span>
+                  )}
+                </div>
+                <h2 class="text-xl font-black">{essayQuestion.title}</h2>
+                <p class="text-sm text-white/90 mt-1">{essayQuestion.prompt}</p>
+              </div>
+              <div class="p-5">
+                {user ? (
+                  <form id="essay-form" data-question-id={essayQuestion.id} data-min={essayQuestion.min_chars} data-max={essayQuestion.max_chars} class="space-y-3">
+                    <div>
+                      <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-2">내 답안</label>
+                      <textarea id="essay-answer" rows={8}
+                        class="w-full p-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-primary focus:border-primary text-sm leading-relaxed"
+                        placeholder={`최소 ${essayQuestion.min_chars}자 이상 작성해 주세요.`}></textarea>
+                      <div class="flex justify-between text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        <span>루브릭 기반 AI 채점 · 합격 {essayQuestion.passing_score}점</span>
+                        <span><span id="essay-char-count">0</span> / {essayQuestion.max_chars}자</span>
+                      </div>
+                    </div>
+                    <button type="submit" id="essay-submit-btn" class="w-full py-3 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-black rounded-lg">
+                      <i class="fa-solid fa-paper-plane mr-2"></i> AI 채점 요청
+                    </button>
+                  </form>
+                ) : (
+                  <div class="p-6 text-center bg-slate-50 dark:bg-slate-800/50 rounded-lg">
+                    <p class="text-sm text-slate-600 dark:text-slate-400 mb-3">서술형 문제는 로그인 후 작성·제출할 수 있습니다.</p>
+                    <a href="/login" class="inline-block px-6 py-2 bg-primary text-white font-bold rounded-lg">로그인</a>
+                  </div>
+                )}
+                <div id="essay-result" class="hidden mt-4"></div>
+              </div>
+            </div>
+          )}
 
           {/* 퀴즈 진입 */}
           {quiz && (
@@ -291,6 +374,23 @@ print(f"최대: {expression.max():.2f} ({genes[expression.argmax()]})")
                     <span class="truncate flex-1">{l.title}</span>
                   </a>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {/* AI 학습 도우미 */}
+          {user && (
+            <div class="bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-600 rounded-2xl p-5 text-white relative overflow-hidden">
+              <div class="absolute top-0 right-0 w-20 h-20 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/2"></div>
+              <div class="relative">
+                <h3 class="text-xs font-black uppercase tracking-wider mb-2 flex items-center gap-1">
+                  <i class="fa-solid fa-wand-magic-sparkles"></i> AI 학습 도우미
+                </h3>
+                <p class="text-xs text-white/85 mb-3">이 챕터 내용에 대해 무엇이든 물어보세요.</p>
+                <button type="button" id="open-chatbot-btn"
+                  class="w-full px-4 py-2 bg-white/95 hover:bg-white text-purple-700 text-sm font-black rounded-lg shadow">
+                  <i class="fa-solid fa-comments mr-1"></i> AI 챗봇 열기
+                </button>
               </div>
             </div>
           )}
@@ -379,6 +479,270 @@ print(f"최대: {expression.max():.2f} ({genes[expression.argmax()]})")
         }, 5000);
         ` : ''}
       ` }} />
+
+      {/* ============ AI 챗봇 모달 ============ */}
+      {user && (
+        <div id="chatbot-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-end md:items-center justify-center md:p-4">
+          <div class="bg-white dark:bg-slate-900 rounded-t-2xl md:rounded-2xl shadow-2xl w-full md:max-w-2xl h-[80vh] md:h-[600px] flex flex-col">
+            {/* 헤더 */}
+            <div class="flex items-center justify-between px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white rounded-t-2xl">
+              <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
+                  <i class="fa-solid fa-robot"></i>
+                </div>
+                <div>
+                  <div class="font-black text-sm">AI 학습 도우미</div>
+                  <div class="text-xs text-white/80">제{chapter.chapter_num}장 · {chapter.title}</div>
+                </div>
+              </div>
+              <button type="button" id="close-chatbot" class="w-8 h-8 rounded-lg hover:bg-white/20"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            {/* 메시지 영역 */}
+            <div id="chatbot-messages" class="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50 dark:bg-slate-950">
+              <div class="flex gap-2">
+                <div class="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-pink-500 text-white flex items-center justify-center flex-shrink-0 text-xs">
+                  <i class="fa-solid fa-robot"></i>
+                </div>
+                <div class="bg-white dark:bg-slate-800 rounded-2xl rounded-tl-none p-3 text-sm text-slate-700 dark:text-slate-300 max-w-[80%]">
+                  안녕하세요! 제{chapter.chapter_num}장 <strong>"{chapter.title}"</strong>에 대해 궁금한 점을 물어보세요. 예: "이 챕터의 핵심 개념을 3줄로 요약해줘", "{chapter.title}와 관련된 대표 논문 추천해줘"
+                </div>
+              </div>
+            </div>
+            {/* 입력 */}
+            <form id="chatbot-form" class="p-3 border-t border-slate-200 dark:border-slate-800 flex gap-2">
+              <input type="text" id="chatbot-input" placeholder="무엇이든 물어보세요..." maxlength="2000" autocomplete="off"
+                class="flex-1 px-4 py-2.5 rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-primary focus:border-primary text-sm" />
+              <button type="submit" id="chatbot-send" class="px-4 py-2.5 bg-gradient-to-r from-indigo-600 to-pink-600 hover:from-indigo-700 hover:to-pink-700 text-white font-bold rounded-full">
+                <i class="fa-solid fa-paper-plane"></i>
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ============ AI 기능 통합 스크립트 ============ */}
+      <script dangerouslySetInnerHTML={{ __html: `
+        (function(){
+          const CHAPTER_ID = ${chapterId};
+          const USER_LOGGED_IN = ${user ? 'true' : 'false'};
+
+          // AI 상태 뱃지
+          fetch('/api/ai/status').then(r => r.json()).then(s => {
+            const el = document.getElementById('ai-status-badge');
+            if (!el) return;
+            if (s.enabled) {
+              el.textContent = 'AI 활성';
+              el.className = 'text-[10px] px-1.5 py-0.5 bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300 rounded font-bold';
+            } else {
+              el.textContent = '데모 모드';
+              el.className = 'text-[10px] px-1.5 py-0.5 bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 rounded font-bold';
+              el.title = 'OPENAI_API_KEY가 설정되지 않아 샘플 응답을 반환합니다.';
+            }
+          }).catch(() => {});
+
+          // ===== AI 코드 리뷰 =====
+          const reviewBtn = document.getElementById('ai-review-btn');
+          if (reviewBtn && USER_LOGGED_IN) {
+            reviewBtn.addEventListener('click', async () => {
+              const code = document.getElementById('py-editor').value;
+              const resultEl = document.getElementById('ai-review-result');
+              if (!code || code.trim().length < 10) {
+                alert('리뷰할 코드가 너무 짧습니다.'); return;
+              }
+              resultEl.classList.remove('hidden');
+              resultEl.innerHTML = '<div class="text-xs text-slate-500 dark:text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-1"></i> AI가 코드를 분석하는 중입니다... (약 5-15초)</div>';
+              reviewBtn.disabled = true; reviewBtn.classList.add('opacity-50');
+              try {
+                const res = await fetch('/api/ai/code/review', {
+                  method: 'POST', headers: {'Content-Type': 'application/json'},
+                  body: JSON.stringify({ code_text: code, language: 'python', chapter_id: CHAPTER_ID })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                  resultEl.innerHTML = '<div class="text-sm text-red-600 dark:text-red-400"><i class="fa-solid fa-circle-exclamation mr-1"></i> ' + (data.error || '리뷰 요청 실패') + '</div>';
+                } else {
+                  renderCodeReview(resultEl, data);
+                }
+              } catch (e) {
+                resultEl.innerHTML = '<div class="text-sm text-red-600">네트워크 오류: ' + e.message + '</div>';
+              } finally {
+                reviewBtn.disabled = false; reviewBtn.classList.remove('opacity-50');
+              }
+            });
+          }
+
+          function renderCodeReview(el, data) {
+            const fb = data.feedback || {};
+            const issues = (fb.issues || []).map(i => {
+              const sev = i.severity === 'high' ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
+                : i.severity === 'medium' ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
+                : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
+              return '<li class="flex gap-2 text-xs"><span class="shrink-0 px-1.5 py-0.5 rounded font-bold ' + sev + '">' + i.severity + '</span><span>' + (i.line ? '(L' + i.line + ') ' : '') + escapeHtml(i.message) + '</span></li>';
+            }).join('');
+            const sugs = (fb.suggestions || []).map(s => '<li class="text-xs text-slate-700 dark:text-slate-300 flex gap-1"><i class="fa-solid fa-lightbulb text-amber-500 mt-0.5"></i><span>' + escapeHtml(s) + '</span></li>').join('');
+            const praise = (fb.praise || []).map(p => '<li class="text-xs text-emerald-700 dark:text-emerald-300 flex gap-1"><i class="fa-solid fa-circle-check mt-0.5"></i><span>' + escapeHtml(p) + '</span></li>').join('');
+            const stars = '⭐'.repeat(Math.max(1, Math.min(5, data.rating || 3))) + '☆'.repeat(5 - Math.max(1, Math.min(5, data.rating || 3)));
+            el.innerHTML =
+              '<div class="bg-white dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-800 text-sm">' +
+                '<div class="flex items-center justify-between mb-2">' +
+                  '<div class="font-bold text-slate-900 dark:text-slate-100"><i class="fa-solid fa-star text-amber-400 mr-1"></i>' + stars + '</div>' +
+                  (data.ai && data.ai.demo ? '<span class="text-[10px] px-1.5 py-0.5 bg-amber-100 text-amber-700 rounded font-bold">데모</span>' : '') +
+                '</div>' +
+                '<div class="text-slate-700 dark:text-slate-300 mb-3">' + escapeHtml(fb.summary || '') + '</div>' +
+                (praise ? '<div class="mb-2"><div class="text-[10px] font-black text-emerald-600 dark:text-emerald-400 uppercase mb-1">잘한 점</div><ul class="space-y-1">' + praise + '</ul></div>' : '') +
+                (issues ? '<div class="mb-2"><div class="text-[10px] font-black text-red-600 dark:text-red-400 uppercase mb-1">문제점</div><ul class="space-y-1">' + issues + '</ul></div>' : '') +
+                (sugs ? '<div class="mb-2"><div class="text-[10px] font-black text-amber-600 dark:text-amber-400 uppercase mb-1">개선 제안</div><ul class="space-y-1">' + sugs + '</ul></div>' : '') +
+                (fb.improved_code ? '<details class="mt-3"><summary class="text-xs font-bold cursor-pointer text-primary hover:text-secondary">개선된 코드 보기 →</summary><pre class="mt-2 bg-slate-900 text-slate-100 p-3 rounded-lg overflow-x-auto text-xs font-mono">' + escapeHtml(fb.improved_code) + '</pre></details>' : '') +
+              '</div>';
+          }
+
+          function escapeHtml(s) {
+            return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+          }
+
+          // ===== 서술형 AI 채점 =====
+          const essayForm = document.getElementById('essay-form');
+          if (essayForm) {
+            const ta = document.getElementById('essay-answer');
+            const counter = document.getElementById('essay-char-count');
+            const minLen = Number(essayForm.dataset.min) || 200;
+            const maxLen = Number(essayForm.dataset.max) || 2000;
+            ta.addEventListener('input', () => {
+              counter.textContent = ta.value.length;
+              counter.className = ta.value.length < minLen ? 'text-red-500' : (ta.value.length > maxLen ? 'text-red-500' : 'text-emerald-600');
+            });
+            essayForm.addEventListener('submit', async (e) => {
+              e.preventDefault();
+              const qid = Number(essayForm.dataset.questionId);
+              const answer = ta.value.trim();
+              const btn = document.getElementById('essay-submit-btn');
+              const resultEl = document.getElementById('essay-result');
+              if (answer.length < minLen) { alert('최소 ' + minLen + '자 이상 작성해 주세요.'); return; }
+              btn.disabled = true;
+              btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> AI가 채점 중입니다... (10-20초)';
+              resultEl.classList.add('hidden');
+              try {
+                const res = await fetch('/api/ai/essay/grade', {
+                  method: 'POST', headers: {'Content-Type': 'application/json'},
+                  body: JSON.stringify({ question_id: qid, answer_text: answer })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                  resultEl.innerHTML = '<div class="p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg text-sm text-red-700 dark:text-red-300"><i class="fa-solid fa-circle-exclamation mr-1"></i>' + (data.error || '채점 실패') + '</div>';
+                } else {
+                  renderEssayResult(resultEl, data);
+                }
+                resultEl.classList.remove('hidden');
+                resultEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              } catch (e) {
+                resultEl.innerHTML = '<div class="p-4 bg-red-50 rounded-lg text-sm text-red-700">네트워크 오류: ' + e.message + '</div>';
+                resultEl.classList.remove('hidden');
+              } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-paper-plane mr-2"></i> AI 채점 요청';
+              }
+            });
+          }
+
+          function renderEssayResult(el, data) {
+            const fb = data.feedback || {};
+            const passed = data.passed;
+            const rubricRows = Object.entries(fb.rubric || {}).map(([name, r]) =>
+              '<tr class="border-b border-slate-100 dark:border-slate-800">' +
+                '<td class="py-2 pr-2 font-bold text-slate-700 dark:text-slate-300">' + escapeHtml(name) + '</td>' +
+                '<td class="py-2 pr-2 font-mono text-primary">' + (r.score || 0) + ' / ' + (r.max || 0) + '</td>' +
+                '<td class="py-2 text-slate-600 dark:text-slate-400">' + escapeHtml(r.comment || '') + '</td>' +
+              '</tr>').join('');
+            const strengths = (fb.strengths || []).map(s => '<li class="text-xs text-emerald-700 dark:text-emerald-300 flex gap-1"><i class="fa-solid fa-plus mt-0.5"></i><span>' + escapeHtml(s) + '</span></li>').join('');
+            const improvements = (fb.improvements || []).map(s => '<li class="text-xs text-amber-700 dark:text-amber-300 flex gap-1"><i class="fa-solid fa-arrow-up mt-0.5"></i><span>' + escapeHtml(s) + '</span></li>').join('');
+            el.innerHTML =
+              '<div class="bg-white dark:bg-slate-900 rounded-xl border-2 ' + (passed ? 'border-emerald-500' : 'border-amber-500') + ' overflow-hidden">' +
+                '<div class="p-5 text-center ' + (passed ? 'bg-emerald-50 dark:bg-emerald-900/20' : 'bg-amber-50 dark:bg-amber-900/20') + '">' +
+                  '<div class="text-5xl mb-2">' + (passed ? '🎉' : '💪') + '</div>' +
+                  '<div class="text-4xl font-black ' + (passed ? 'text-emerald-600' : 'text-amber-600') + '">' + data.score + '<span class="text-lg">/100</span></div>' +
+                  '<div class="text-sm font-bold mt-1 ' + (passed ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300') + '">' + (passed ? '합격! (기준 ' + data.passing_score + '점)' : '재도전 권장 (기준 ' + data.passing_score + '점)') + '</div>' +
+                  (data.ai && data.ai.demo ? '<div class="mt-2 text-[10px] text-amber-600">※ 데모 모드 (OPENAI_API_KEY 미설정)</div>' : '') +
+                '</div>' +
+                '<div class="p-5 space-y-4">' +
+                  (rubricRows ? '<div><div class="text-xs font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">루브릭 평가</div>' +
+                    '<table class="w-full text-xs"><tbody>' + rubricRows + '</tbody></table></div>' : '') +
+                  (strengths ? '<div><div class="text-xs font-black text-emerald-600 dark:text-emerald-400 uppercase mb-2">강점</div><ul class="space-y-1">' + strengths + '</ul></div>' : '') +
+                  (improvements ? '<div><div class="text-xs font-black text-amber-600 dark:text-amber-400 uppercase mb-2">개선점</div><ul class="space-y-1">' + improvements + '</ul></div>' : '') +
+                  (fb.suggested_answer ? '<details class="bg-slate-50 dark:bg-slate-800/50 rounded-lg p-3"><summary class="text-xs font-bold cursor-pointer text-primary">모범답안 / 핵심 포인트 보기 →</summary><div class="mt-2 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">' + escapeHtml(fb.suggested_answer) + '</div></details>' : '') +
+                '</div>' +
+              '</div>';
+          }
+
+          // ===== AI 챗봇 =====
+          const chatModal = document.getElementById('chatbot-modal');
+          const openBtn = document.getElementById('open-chatbot-btn');
+          const closeBtn = document.getElementById('close-chatbot');
+          const chatForm = document.getElementById('chatbot-form');
+          const chatInput = document.getElementById('chatbot-input');
+          const chatMsgs = document.getElementById('chatbot-messages');
+          let chatSessionId = null;
+
+          if (openBtn && chatModal) {
+            openBtn.addEventListener('click', () => {
+              chatModal.classList.remove('hidden');
+              chatModal.classList.add('flex');
+              chatInput?.focus();
+            });
+            closeBtn?.addEventListener('click', () => {
+              chatModal.classList.add('hidden');
+              chatModal.classList.remove('flex');
+            });
+            chatModal.addEventListener('click', (e) => {
+              if (e.target === chatModal) {
+                chatModal.classList.add('hidden');
+                chatModal.classList.remove('flex');
+              }
+            });
+
+            chatForm.addEventListener('submit', async (e) => {
+              e.preventDefault();
+              const msg = chatInput.value.trim();
+              if (!msg) return;
+              appendMsg('user', msg);
+              chatInput.value = '';
+              const thinkingEl = appendMsg('assistant', '<i class="fa-solid fa-spinner fa-spin"></i> 생각 중...');
+              try {
+                const res = await fetch('/api/ai/chat/message', {
+                  method: 'POST', headers: {'Content-Type': 'application/json'},
+                  body: JSON.stringify({ message: msg, session_id: chatSessionId, chapter_id: CHAPTER_ID })
+                });
+                const data = await res.json();
+                thinkingEl.remove();
+                if (!res.ok) {
+                  appendMsg('assistant', '<span class="text-red-500">⚠ ' + (data.error || '오류') + '</span>');
+                } else {
+                  chatSessionId = data.session_id;
+                  appendMsg('assistant', escapeHtml(data.reply).replace(/\\n/g, '<br>'));
+                }
+              } catch (err) {
+                thinkingEl.remove();
+                appendMsg('assistant', '<span class="text-red-500">네트워크 오류: ' + err.message + '</span>');
+              }
+            });
+          }
+
+          function appendMsg(role, html) {
+            const wrap = document.createElement('div');
+            wrap.className = 'flex gap-2 ' + (role === 'user' ? 'flex-row-reverse' : '');
+            const avatar = role === 'user'
+              ? '<div class="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center flex-shrink-0 text-xs"><i class="fa-solid fa-user"></i></div>'
+              : '<div class="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-pink-500 text-white flex items-center justify-center flex-shrink-0 text-xs"><i class="fa-solid fa-robot"></i></div>';
+            const bubble = role === 'user'
+              ? '<div class="bg-primary text-white rounded-2xl rounded-tr-none p-3 text-sm max-w-[80%]">' + escapeHtml(html) + '</div>'
+              : '<div class="bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-2xl rounded-tl-none p-3 text-sm max-w-[80%] leading-relaxed">' + html + '</div>';
+            wrap.innerHTML = avatar + bubble;
+            chatMsgs.appendChild(wrap);
+            chatMsgs.scrollTop = chatMsgs.scrollHeight;
+            return wrap;
+          }
+        })();
+      `}} />
+
       <Footer />
     </>,
     { title: `제${chapter.chapter_num}장. ${chapter.title}` }

@@ -11,6 +11,7 @@ import { lmsRoutes } from './routes/lms'
 import { communityRoutes } from './routes/community'
 import { adminRoutes } from './routes/admin'
 import { apiRoutes } from './routes/api'
+import { aiRoutes } from './routes/ai'
 
 const app = new Hono<{ Bindings: Bindings; Variables: Variables }>()
 
@@ -26,6 +27,7 @@ app.route('/learn', lmsRoutes)
 app.route('/community', communityRoutes)
 app.route('/admin', adminRoutes)
 app.route('/api', apiRoutes)
+app.route('/api/ai', aiRoutes)
 
 // 404
 app.notFound((c) => {
