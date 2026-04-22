@@ -13,6 +13,7 @@ import { adminRoutes } from './routes/admin'
 import { apiRoutes } from './routes/api'
 import { aiRoutes } from './routes/ai'
 import { certificateRoutes } from './routes/certificates'
+import { selfStudyRoutes } from './routes/self-study'
 
 const app = new Hono<{ Bindings: Bindings; Variables: Variables }>()
 
@@ -30,6 +31,7 @@ app.route('/admin', adminRoutes)
 app.route('/api', apiRoutes)
 app.route('/api/ai', aiRoutes)
 app.route('/certificate', certificateRoutes)
+app.route('/self-study', selfStudyRoutes)
 
 // 404
 app.notFound((c) => {

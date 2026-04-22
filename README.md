@@ -70,6 +70,17 @@
   - 수료증 목록 + 취소(revoke) 기능 (사유 기록)
   - 배지 수여 Top 10 유저 + 배지별 지급 횟수 차트
 
+### 🎮 인터랙티브 자율학습 (v1.5 - 2026-04-22 업데이트)
+- **4개 학습 트랙**: Python for Bio / ML 핵심 / 바이오 데이터베이스 / AI 응용 (AlphaFold·CRISPR)
+- **9개 인터랙티브 모듈**: 읽기·코드 실행·빈칸 채우기·객관식·드래그 순서·학습 정리 6가지 블록 타입
+- **Pyodide 브라우저 실행**: 설치 없이 브라우저에서 Python 코드 실행 (numpy·pandas 자동 로딩)
+- **Python 플레이그라운드**: 6개 스니펫(GC content·역상보·시그모이드·k-means·pandas 등) 포함 자유 코딩 환경
+- **40개 플래시카드 + SM-2 간격 반복**: Python/ML/Bio/AI-BIO 4개 카테고리, 4단계 평가(다시/어려움/좋음/쉬움)로 개인별 복습 주기 자동 계산
+- **7개 데일리 챌린지**: GC content·역상보·평균·상위 N개·FASTA·분류 정확도·코돈 번역 난이도별 문제, 힌트+예시 해답 제공
+- **학습 스트릭**: 연속 학습 일수 자동 추적, 최장 기록/총 학습일 관리
+- **배지 자동 수여**: 자율학습 모듈 완료(`self_learner` bronze → `self_study_master` gold), 데일리 챌린지(`daily_solver` bronze → `challenge_champion` platinum)
+- **진행률 sticky bar**: 모듈 학습 중 실시간 진행률 표시, 블록별 완료 체크
+
 ### 🤖 AI 기능 통합 (v1.3 - 2026-04-22 업데이트)
 - ✅ **OpenAI Chat Completions 클라이언트** (Cloudflare Workers fetch 기반, SDK 불필요)
   - 기본 모델 `gpt-4o-mini` (환경변수로 변경 가능), JSON 응답 모드, 30초 타임아웃
@@ -147,6 +158,17 @@
 | `GET /certificate/verify` | 검증 코드 수동 입력 폼 | 공개 |
 | `GET /api/health` | 헬스 체크 | 공개 |
 | `GET /api/chapters` | 챕터 목록 | 공개 |
+| `GET /self-study` | 자율학습 허브 (4개 트랙 · 빠른 액션) | 공개 |
+| `GET /self-study/track/:id` | 트랙 상세 (모듈 목록·진행률) | 공개 |
+| `GET /self-study/module/:id` | 인터랙티브 모듈 뷰어 | 공개 |
+| `GET /self-study/playground` | Python 플레이그라운드 (Pyodide) | 공개 |
+| `GET /self-study/flashcards?category=...` | 플래시카드 학습 | 공개 |
+| `GET /self-study/daily` | 데일리 챌린지 목록 | 공개 |
+| `GET /self-study/daily/:id` | 데일리 챌린지 상세·제출 | 공개 |
+| `POST /self-study/api/block/complete` | 블록 단위 진행 저장 | 로그인 필요 |
+| `POST /self-study/api/module/complete` | 모듈 완료 기록 + 배지 | 로그인 필요 |
+| `POST /self-study/api/flashcard/review` | 플래시카드 SM-2 평가 저장 | 로그인 필요 |
+| `POST /self-study/api/daily/submit` | 데일리 챌린지 제출·채점 | 로그인 필요 |
 
 ## 테스트 계정 (데모)
 | 역할 | 이메일 | 비밀번호 |

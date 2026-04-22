@@ -56,6 +56,7 @@ export const Header: FC<HeaderProps> = ({ user, current }) => {
             </a>
             <nav class="hidden md:flex items-center gap-1">
               {navItem('/curriculum', '커리큘럼', 'curriculum')}
+              {navItem('/self-study', '자율학습', 'self-study')}
               {navItem('/instructors', '강사/멘토', 'instructors')}
               {navItem('/community', '커뮤니티', 'community')}
               {navItem('/faq', 'FAQ', 'faq')}
@@ -123,6 +124,7 @@ export const Header: FC<HeaderProps> = ({ user, current }) => {
           class="md:hidden hidden pb-4 pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-col gap-1"
         >
           {mobileNavItem('/curriculum', '커리큘럼', 'fa-book', 'curriculum')}
+          {mobileNavItem('/self-study', '자율학습', 'fa-rocket', 'self-study')}
           {mobileNavItem('/instructors', '강사/멘토', 'fa-chalkboard-user', 'instructors')}
           {mobileNavItem('/community', '커뮤니티', 'fa-comments', 'community')}
           {mobileNavItem('/faq', 'FAQ', 'fa-circle-question', 'faq')}

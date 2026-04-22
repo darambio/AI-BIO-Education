@@ -12,6 +12,8 @@ export type BadgeEvent =
   | { type: 'essay_pass'; chapterId: number; score: number }
   | { type: 'code_review'; chapterId: number; rating: number }
   | { type: 'community_post'; postId: number }
+  | { type: 'self_study_module_complete'; moduleId: number }
+  | { type: 'daily_challenge_solve'; challengeId: number }
 
 export interface AwardedBadge {
   code: string
@@ -229,6 +231,37 @@ export async function evaluateBadges(
       case 'community_post': {
         const ch = await awardBadge(ctx, 'community_helper', event)
         if (ch) awarded.push(ch)
+        break
+      }
+
+      case 'self_study_module_complete': {
+        // 자율학습 모듈 첫 완료 배지
+        const b = await awardBadge(ctx, 'self_learner', event)
+        if (b) awarded.push(b)
+
+        // 5개 이상 모듈 완료 시 고급 배지
+        const count = await ctx.DB.prepare(
+          "SELECT COUNT(*) as c FROM study_progress WHERE user_id = ? AND status = 'completed'"
+        ).bind(ctx.userId).first<any>()
+        if ((count?.c || 0) >= 5) {
+          const b2 = await awardBadge(ctx, 'self_study_master', { count: count.c })
+          if (b2) awarded.push(b2)
+        }
+        break
+      }
+
+      case 'daily_challenge_solve': {
+        const b = await awardBadge(ctx, 'daily_solver', event)
+        if (b) awarded.push(b)
+
+        // 5개 이상 챌린지 해결 시 고급 배지
+        const count = await ctx.DB.prepare(
+          "SELECT COUNT(DISTINCT challenge_id) as c FROM challenge_submissions WHERE user_id = ? AND is_correct = 1"
+        ).bind(ctx.userId).first<any>()
+        if ((count?.c || 0) >= 5) {
+          const b2 = await awardBadge(ctx, 'challenge_champion', { count: count.c })
+          if (b2) awarded.push(b2)
+        }
         break
       }
     }

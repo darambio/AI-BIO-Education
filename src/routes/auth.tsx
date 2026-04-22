@@ -39,11 +39,11 @@ authRoutes.get('/login', (c) => {
               <input type="hidden" name="redirect" value={redirect} />
               <div>
                 <label class="form-label">이메일</label>
-                <input type="email" name="email" required class="form-input" placeholder="student@aibio.edu" />
+                <input type="email" name="email" required autocomplete="email" class="form-input" placeholder="student@aibio.edu" />
               </div>
               <div>
                 <label class="form-label">비밀번호</label>
-                <input type="password" name="password" required class="form-input" placeholder="••••••••" />
+                <input type="password" name="password" required autocomplete="current-password" class="form-input" placeholder="••••••••" />
               </div>
               <button type="submit" class="btn-primary btn-lg w-full">
                 <i class="fa-solid fa-right-to-bracket"></i>로그인
@@ -148,12 +148,12 @@ authRoutes.get('/register', (c) => {
                 </div>
                 <div>
                   <label class="form-label">이메일 *</label>
-                  <input type="email" name="email" required class="form-input" />
+                  <input type="email" name="email" required autocomplete="email" class="form-input" />
                 </div>
               </div>
               <div>
                 <label class="form-label">비밀번호 * <span class="text-xs font-normal text-slate-400">(8자 이상)</span></label>
-                <input type="password" name="password" required minlength="8" class="form-input" />
+                <input type="password" name="password" required minlength="8" autocomplete="new-password" class="form-input" />
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>

@@ -231,6 +231,30 @@ dashboardRoutes.get('/', async (c) => {
               </div>
             </div>
 
+            {/* 자율학습 CTA */}
+            <a href="/self-study" class="card block hover:shadow-brand transition group overflow-hidden">
+              <div class="h-1.5 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500"></div>
+              <div class="card-body">
+                <div class="flex items-center gap-3 mb-2">
+                  <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-purple-500 text-white flex items-center justify-center">
+                    <i class="fa-solid fa-rocket"></i>
+                  </div>
+                  <div>
+                    <div class="font-black text-slate-900 dark:text-slate-100">자율학습 허브</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400">인터랙티브 + 플레이그라운드</div>
+                  </div>
+                </div>
+                <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed mt-2">
+                  Python · ML · 바이오 데이터를 브라우저에서 바로 실행하며 학습하세요.
+                </p>
+                <div class="mt-3 flex flex-wrap gap-1.5 text-[10px] font-bold">
+                  <span class="px-2 py-0.5 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded">4개 트랙</span>
+                  <span class="px-2 py-0.5 bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded">40+ 카드</span>
+                  <span class="px-2 py-0.5 bg-pink-100 dark:bg-pink-900/30 text-pink-700 dark:text-pink-300 rounded">7 챌린지</span>
+                </div>
+              </div>
+            </a>
+
             <div class="card">
               <div class="card-body">
                 <h3 class="text-sm font-black text-slate-500 dark:text-slate-400 mb-4 uppercase tracking-wider">수강 과정</h3>
