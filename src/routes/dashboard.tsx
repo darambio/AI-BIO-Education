@@ -62,6 +62,28 @@ dashboardRoutes.get('/', async (c) => {
     LIMIT 3
   `).bind(user.id).all()
 
+  // 배지 및 수료증 정보
+  const myBadges = await db.prepare(`
+    SELECT b.code, b.name, b.tier, b.icon, b.color, b.points, ub.awarded_at
+    FROM user_badges ub JOIN badges b ON b.id = ub.badge_id
+    WHERE ub.user_id = ?
+    ORDER BY ub.awarded_at DESC
+    LIMIT 6
+  `).bind(user.id).all()
+
+  const totalBadgesRow = await db.prepare(
+    `SELECT COUNT(*) AS cnt FROM badges WHERE is_active = 1`
+  ).first<{ cnt: number }>()
+  const ownedBadgesRow = await db.prepare(
+    `SELECT COUNT(*) AS cnt FROM user_badges WHERE user_id = ?`
+  ).bind(user.id).first<{ cnt: number }>()
+
+  const myCertificate = await db.prepare(
+    `SELECT verification_code, grade, issued_at FROM certificates WHERE user_id = ? AND revoked = 0 LIMIT 1`
+  ).bind(user.id).first<any>()
+
+  const canIssueCert = completedCount >= totalChapters && totalChapters > 0 && !myCertificate
+
   return c.render(
     <>
       <Header user={user} current="dashboard" />
@@ -256,24 +278,123 @@ dashboardRoutes.get('/', async (c) => {
               </div>
             </div>
 
-            <div class="card bg-gradient-to-br from-yellow-50 to-orange-50 dark:from-orange-950/30 dark:to-slate-900 border-orange-200 dark:border-orange-900/50">
+            {/* 획득한 배지 */}
+            <div class="card">
               <div class="card-body">
-                <div class="flex items-start gap-3">
-                  <div class="w-10 h-10 rounded-xl bg-brand-orange text-white flex items-center justify-center flex-shrink-0 shadow-soft">
-                    <i class="fa-solid fa-award"></i>
-                  </div>
-                  <div>
-                    <div class="font-black text-dark-text dark:text-slate-100">수료증 발급</div>
-                    <div class="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
-                      모든 챕터 완료 + 퀴즈 60점 이상 + 최종 프로젝트 제출 시 수료증이 자동 발급됩니다.
+                <div class="flex items-center justify-between mb-4">
+                  <h3 class="text-sm font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                    <i class="fa-solid fa-medal mr-1 text-yellow-500"></i> 내 배지
+                  </h3>
+                  <span class="text-xs font-bold text-slate-500 dark:text-slate-400">
+                    {ownedBadgesRow?.cnt || 0} / {totalBadgesRow?.cnt || 0}
+                  </span>
+                </div>
+                {(myBadges.results as any[]).length > 0 ? (
+                  <>
+                    <div class="grid grid-cols-3 gap-2 mb-3">
+                      {(myBadges.results as any[]).map((b: any) => (
+                        <div
+                          class={`aspect-square rounded-xl bg-gradient-to-br ${b.color} p-2 flex flex-col items-center justify-center text-white shadow-soft`}
+                          title={`${b.name} (${b.tier})`}
+                        >
+                          <i class={`fas ${b.icon} text-xl mb-1`}></i>
+                          <span class="text-[9px] font-bold text-center leading-tight">
+                            {b.name}
+                          </span>
+                        </div>
+                      ))}
                     </div>
-                    <div class="mt-3 text-xs font-bold text-brand-orange">
-                      진행률: {overallProgress}%
+                    <a
+                      href="/dashboard/badges"
+                      class="text-xs text-primary dark:text-secondary-300 font-bold hover:underline"
+                    >
+                      전체 배지 보기 <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                    </a>
+                  </>
+                ) : (
+                  <div class="text-center py-4">
+                    <i class="fas fa-medal text-3xl text-slate-300 dark:text-slate-600 mb-2"></i>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">
+                      첫 챕터를 완료하고 첫 배지를 획득하세요!
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 수료증 */}
+            {myCertificate ? (
+              <div class="card bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-950/30 dark:to-slate-900 border-emerald-200 dark:border-emerald-900/50">
+                <div class="card-body">
+                  <div class="flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center flex-shrink-0 shadow-soft">
+                      <i class="fa-solid fa-certificate"></i>
+                    </div>
+                    <div class="flex-1">
+                      <div class="font-black text-dark-text dark:text-slate-100">수료증 발급 완료</div>
+                      <div class="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                        등급 <strong class="text-emerald-600">{myCertificate.grade}</strong> ·{' '}
+                        {new Date(myCertificate.issued_at).toLocaleDateString('ko-KR')}
+                      </div>
+                      <a
+                        href="/certificate/my"
+                        class="inline-block mt-3 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
+                      >
+                        수료증 보기 <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                      </a>
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
+            ) : canIssueCert ? (
+              <div class="card bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-950/30 dark:to-slate-900 border-indigo-200 dark:border-indigo-900/50 animate-pulse">
+                <div class="card-body">
+                  <div class="flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-purple-600 text-white flex items-center justify-center flex-shrink-0 shadow-soft">
+                      <i class="fa-solid fa-trophy"></i>
+                    </div>
+                    <div class="flex-1">
+                      <div class="font-black text-dark-text dark:text-slate-100">🎉 수료 요건 충족!</div>
+                      <div class="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                        모든 챕터를 완료했습니다. 수료증을 발급받으세요.
+                      </div>
+                      <a
+                        href="/certificate/my"
+                        class="inline-block mt-3 px-4 py-2 text-xs font-bold bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-lg hover:opacity-90"
+                      >
+                        <i class="fa-solid fa-certificate mr-1"></i>
+                        수료증 발급받기
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div class="card bg-gradient-to-br from-yellow-50 to-orange-50 dark:from-orange-950/30 dark:to-slate-900 border-orange-200 dark:border-orange-900/50">
+                <div class="card-body">
+                  <div class="flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-brand-orange text-white flex items-center justify-center flex-shrink-0 shadow-soft">
+                      <i class="fa-solid fa-award"></i>
+                    </div>
+                    <div>
+                      <div class="font-black text-dark-text dark:text-slate-100">수료증 발급</div>
+                      <div class="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                        모든 챕터 완료 + 모든 퀴즈 통과 시 수료증이 자동 발급됩니다.
+                      </div>
+                      <div class="mt-3 text-xs font-bold text-brand-orange">
+                        진행률: {overallProgress}% ({completedCount}/{totalChapters})
+                      </div>
+                      <a
+                        href="/certificate/my"
+                        class="inline-block mt-2 text-xs font-bold text-brand-orange hover:underline"
+                      >
+                        상세 현황 보기 <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -281,6 +402,135 @@ dashboardRoutes.get('/', async (c) => {
       <Footer />
     </>,
     { title: '내 학습' }
+  )
+})
+
+// ============ 배지 컬렉션 ============
+dashboardRoutes.get('/badges', async (c) => {
+  const user = c.get('user')!
+  const db = c.env.DB
+
+  const catalog = await db.prepare(`
+    SELECT b.*,
+           ub.awarded_at,
+           CASE WHEN ub.id IS NULL THEN 0 ELSE 1 END AS owned
+    FROM badges b
+    LEFT JOIN user_badges ub ON ub.badge_id = b.id AND ub.user_id = ?
+    WHERE b.is_active = 1
+    ORDER BY b.category, b.criteria_value
+  `).bind(user.id).all()
+
+  const totalPoints = (catalog.results as any[])
+    .filter((b: any) => b.owned)
+    .reduce((sum: number, b: any) => sum + (b.points || 0), 0)
+
+  const byCategory: Record<string, any[]> = {}
+  ;(catalog.results as any[]).forEach((b: any) => {
+    if (!byCategory[b.category]) byCategory[b.category] = []
+    byCategory[b.category].push(b)
+  })
+
+  const categoryLabels: Record<string, { title: string; icon: string }> = {
+    progress: { title: '진행도', icon: 'fa-chart-line' },
+    quiz: { title: '퀴즈', icon: 'fa-file-pen' },
+    essay: { title: '서술형', icon: 'fa-pen-fancy' },
+    code: { title: '코드 실습', icon: 'fa-code' },
+    community: { title: '커뮤니티', icon: 'fa-comments' },
+    special: { title: '특별 배지', icon: 'fa-star' },
+  }
+
+  return c.render(
+    <>
+      <Header user={user} current="dashboard" />
+      <main class="min-h-screen bg-slate-50 dark:bg-slate-950 py-10">
+        <div class="container-wide">
+          <div class="mb-8 flex items-end justify-between flex-wrap gap-4">
+            <div>
+              <h1 class="text-3xl md:text-4xl font-black text-slate-900 dark:text-white">
+                <i class="fa-solid fa-medal text-yellow-500 mr-3"></i>
+                내 배지 컬렉션
+              </h1>
+              <p class="text-slate-600 dark:text-slate-400 mt-2">
+                학습 여정에서 획득한 배지들을 모아볼 수 있습니다.
+              </p>
+            </div>
+            <div class="flex gap-3">
+              <div class="bg-white dark:bg-slate-800 rounded-xl px-5 py-3 shadow-soft">
+                <div class="text-xs text-slate-500 dark:text-slate-400">보유 배지</div>
+                <div class="text-2xl font-black text-indigo-600">
+                  {(catalog.results as any[]).filter((b: any) => b.owned).length}
+                  <span class="text-sm font-normal text-slate-400">
+                    /{catalog.results.length}
+                  </span>
+                </div>
+              </div>
+              <div class="bg-white dark:bg-slate-800 rounded-xl px-5 py-3 shadow-soft">
+                <div class="text-xs text-slate-500 dark:text-slate-400">포인트</div>
+                <div class="text-2xl font-black text-yellow-600">{totalPoints.toLocaleString()}</div>
+              </div>
+            </div>
+          </div>
+
+          {Object.entries(byCategory).map(([cat, badges]) => (
+            <section class="mb-8">
+              <h2 class="text-xl font-black text-slate-900 dark:text-white mb-4">
+                <i class={`fas ${categoryLabels[cat]?.icon || 'fa-tag'} mr-2 text-indigo-600`}></i>
+                {categoryLabels[cat]?.title || cat}
+                <span class="ml-2 text-sm font-normal text-slate-500">
+                  ({badges.filter((b: any) => b.owned).length}/{badges.length})
+                </span>
+              </h2>
+              <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                {badges.map((b: any) => (
+                  <div
+                    class={`bg-white dark:bg-slate-800 rounded-xl p-5 shadow-soft border-2 transition ${
+                      b.owned
+                        ? 'border-transparent hover:shadow-lg'
+                        : 'border-dashed border-slate-300 dark:border-slate-700 opacity-60 grayscale'
+                    }`}
+                  >
+                    <div
+                      class={`w-16 h-16 rounded-full mx-auto mb-3 bg-gradient-to-br ${b.color} flex items-center justify-center text-white shadow-md`}
+                    >
+                      <i class={`fas ${b.icon} text-2xl`}></i>
+                    </div>
+                    <div class="text-center">
+                      <div class="font-black text-sm text-slate-900 dark:text-white">{b.name}</div>
+                      <div class="text-[10px] font-bold uppercase tracking-wider mt-1">
+                        <span
+                          class={`px-2 py-0.5 rounded-full ${
+                            b.tier === 'bronze'
+                              ? 'bg-amber-100 text-amber-700'
+                              : b.tier === 'silver'
+                              ? 'bg-slate-200 text-slate-700'
+                              : b.tier === 'gold'
+                              ? 'bg-yellow-100 text-yellow-700'
+                              : 'bg-indigo-100 text-indigo-700'
+                          }`}
+                        >
+                          {b.tier}
+                        </span>
+                      </div>
+                      <p class="text-xs text-slate-600 dark:text-slate-400 mt-2 leading-snug">
+                        {b.description}
+                      </p>
+                      <div class="mt-3 text-xs font-bold text-yellow-600">+{b.points} P</div>
+                      {b.owned && b.awarded_at && (
+                        <div class="text-[10px] text-slate-400 mt-1">
+                          {new Date(b.awarded_at).toLocaleDateString('ko-KR')} 획득
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      </main>
+      <Footer />
+    </>,
+    { title: '내 배지' }
   )
 })
 

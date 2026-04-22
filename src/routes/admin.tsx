@@ -152,11 +152,12 @@ adminRoutes.get('/', async (c) => {
         </div>
 
         {/* 빠른 액션 */}
-        <div class="grid md:grid-cols-3 lg:grid-cols-5 gap-4">
+        <div class="grid md:grid-cols-3 lg:grid-cols-6 gap-4">
           {[
             { href: '/admin/users', icon: 'fa-users', label: '사용자 관리' },
             { href: '/admin/enrollments', icon: 'fa-graduation-cap', label: '수강신청 관리' },
             { href: '/admin/content', icon: 'fa-book', label: '콘텐츠 관리' },
+            { href: '/admin/certificates', icon: 'fa-certificate', label: '수료증 · 배지' },
             { href: '/admin/analytics', icon: 'fa-chart-pie', label: '데이터 분석' },
             { href: '/admin/ai', icon: 'fa-robot', label: 'AI 모니터링' },
           ].map(a => (
@@ -940,3 +941,266 @@ adminRoutes.get("/ai", async (c) => {
   )
 })
 
+
+// ============ 관리자: 수료증 & 배지 관리 ============
+adminRoutes.get('/certificates', async (c) => {
+  const user = c.get('user')!
+  const db = c.env.DB
+
+  // 전체 통계
+  const stats = await db.prepare(`
+    SELECT
+      (SELECT COUNT(*) FROM certificates WHERE revoked = 0) AS active_certs,
+      (SELECT COUNT(*) FROM certificates WHERE revoked = 1) AS revoked_certs,
+      (SELECT COUNT(*) FROM user_badges) AS total_badges_awarded,
+      (SELECT COUNT(DISTINCT user_id) FROM user_badges) AS badge_users,
+      (SELECT COUNT(*) FROM certificate_verifications) AS verifications
+  `).first<any>()
+
+  const certs = await db.prepare(`
+    SELECT c.*, u.name AS user_name, u.email
+    FROM certificates c
+    JOIN users u ON u.id = c.user_id
+    ORDER BY c.issued_at DESC
+    LIMIT 50
+  `).all()
+
+  const topBadgeUsers = await db.prepare(`
+    SELECT u.id, u.name, u.email, COUNT(ub.id) AS badge_count
+    FROM users u
+    JOIN user_badges ub ON ub.user_id = u.id
+    GROUP BY u.id
+    ORDER BY badge_count DESC
+    LIMIT 10
+  `).all()
+
+  const badgeStats = await db.prepare(`
+    SELECT b.id, b.code, b.name, b.tier, b.icon, b.color, b.category,
+           COUNT(ub.id) AS awarded_count
+    FROM badges b
+    LEFT JOIN user_badges ub ON ub.badge_id = b.id
+    WHERE b.is_active = 1
+    GROUP BY b.id
+    ORDER BY awarded_count DESC, b.category
+  `).all()
+
+  return c.render(
+    <>
+      <Header user={user} current="admin" />
+      <main class="min-h-screen bg-slate-50 dark:bg-slate-950 py-10">
+        <div class="container-wide">
+          <div class="mb-6 flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <h1 class="text-3xl font-black text-slate-900 dark:text-white">
+                <i class="fas fa-certificate text-indigo-600 mr-2"></i>
+                수료증 & 배지 관리
+              </h1>
+              <p class="text-slate-600 dark:text-slate-400 text-sm mt-1">
+                발급된 수료증과 지급된 배지 현황을 관리합니다.
+              </p>
+            </div>
+            <a href="/admin" class="text-sm text-slate-500 hover:underline">
+              <i class="fas fa-arrow-left mr-1"></i>관리자 홈
+            </a>
+          </div>
+
+          {/* 통계 */}
+          <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
+            <div class="bg-white dark:bg-slate-800 rounded-xl p-5 shadow-soft">
+              <div class="text-xs text-slate-500 dark:text-slate-400">유효 수료증</div>
+              <div class="text-3xl font-black text-emerald-600">{stats?.active_certs || 0}</div>
+            </div>
+            <div class="bg-white dark:bg-slate-800 rounded-xl p-5 shadow-soft">
+              <div class="text-xs text-slate-500 dark:text-slate-400">취소</div>
+              <div class="text-3xl font-black text-red-500">{stats?.revoked_certs || 0}</div>
+            </div>
+            <div class="bg-white dark:bg-slate-800 rounded-xl p-5 shadow-soft">
+              <div class="text-xs text-slate-500 dark:text-slate-400">배지 총 지급</div>
+              <div class="text-3xl font-black text-yellow-500">{stats?.total_badges_awarded || 0}</div>
+            </div>
+            <div class="bg-white dark:bg-slate-800 rounded-xl p-5 shadow-soft">
+              <div class="text-xs text-slate-500 dark:text-slate-400">배지 수여자</div>
+              <div class="text-3xl font-black text-indigo-600">{stats?.badge_users || 0}</div>
+            </div>
+            <div class="bg-white dark:bg-slate-800 rounded-xl p-5 shadow-soft">
+              <div class="text-xs text-slate-500 dark:text-slate-400">수료증 검증 수</div>
+              <div class="text-3xl font-black text-purple-600">{stats?.verifications || 0}</div>
+            </div>
+          </div>
+
+          <div class="grid lg:grid-cols-2 gap-6">
+            {/* 수료증 목록 */}
+            <div class="bg-white dark:bg-slate-800 rounded-xl shadow-soft overflow-hidden">
+              <div class="bg-indigo-600 text-white px-5 py-3 font-bold">
+                <i class="fas fa-certificate mr-2"></i>발급된 수료증
+              </div>
+              <div class="overflow-x-auto max-h-[500px]">
+                <table class="w-full text-sm">
+                  <thead class="bg-slate-50 dark:bg-slate-900 text-xs uppercase text-slate-500 sticky top-0">
+                    <tr>
+                      <th class="px-3 py-2 text-left">수여자</th>
+                      <th class="px-3 py-2 text-left">코드</th>
+                      <th class="px-3 py-2 text-center">등급</th>
+                      <th class="px-3 py-2 text-center">발급일</th>
+                      <th class="px-3 py-2"></th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-200 dark:divide-slate-700">
+                    {(certs.results as any[]).length === 0 ? (
+                      <tr>
+                        <td colspan={5} class="px-3 py-6 text-center text-slate-400">
+                          발급된 수료증이 없습니다.
+                        </td>
+                      </tr>
+                    ) : (
+                      (certs.results as any[]).map((c: any) => (
+                        <tr class={c.revoked ? 'opacity-50' : ''}>
+                          <td class="px-3 py-2 text-slate-900 dark:text-white">
+                            <div class="font-bold">{c.user_name}</div>
+                            <div class="text-xs text-slate-500">{c.email}</div>
+                          </td>
+                          <td class="px-3 py-2 font-mono text-xs text-indigo-600">
+                            {c.verification_code}
+                          </td>
+                          <td class="px-3 py-2 text-center">
+                            <span class="font-black text-indigo-600">{c.grade}</span>
+                          </td>
+                          <td class="px-3 py-2 text-center text-xs text-slate-500">
+                            {new Date(c.issued_at).toLocaleDateString('ko-KR')}
+                          </td>
+                          <td class="px-3 py-2 text-right">
+                            <a
+                              href={`/certificate/verify/${c.verification_code}`}
+                              target="_blank"
+                              class="text-indigo-600 hover:underline text-xs mr-2"
+                            >
+                              보기
+                            </a>
+                            {!c.revoked && (
+                              <button
+                                class="revoke-cert-btn text-red-600 hover:underline text-xs"
+                                data-id={c.id}
+                              >
+                                취소
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* 배지 지급 순위 */}
+            <div class="bg-white dark:bg-slate-800 rounded-xl shadow-soft overflow-hidden">
+              <div class="bg-yellow-500 text-white px-5 py-3 font-bold">
+                <i class="fas fa-medal mr-2"></i>배지 수여 Top 10
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                  <thead class="bg-slate-50 dark:bg-slate-900 text-xs uppercase text-slate-500">
+                    <tr>
+                      <th class="px-3 py-2 text-left">순위</th>
+                      <th class="px-3 py-2 text-left">사용자</th>
+                      <th class="px-3 py-2 text-right">배지 수</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-200 dark:divide-slate-700">
+                    {(topBadgeUsers.results as any[]).length === 0 ? (
+                      <tr>
+                        <td colspan={3} class="px-3 py-6 text-center text-slate-400">
+                          아직 배지 수여 기록이 없습니다.
+                        </td>
+                      </tr>
+                    ) : (
+                      (topBadgeUsers.results as any[]).map((u: any, idx: number) => (
+                        <tr>
+                          <td class="px-3 py-2 font-black text-yellow-600">
+                            {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`}
+                          </td>
+                          <td class="px-3 py-2">
+                            <div class="font-bold text-slate-900 dark:text-white">{u.name}</div>
+                            <div class="text-xs text-slate-500">{u.email}</div>
+                          </td>
+                          <td class="px-3 py-2 text-right font-black text-indigo-600">
+                            {u.badge_count}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          {/* 배지별 수여 현황 */}
+          <div class="mt-6 bg-white dark:bg-slate-800 rounded-xl shadow-soft overflow-hidden">
+            <div class="bg-purple-600 text-white px-5 py-3 font-bold">
+              <i class="fas fa-chart-bar mr-2"></i>배지별 지급 횟수
+            </div>
+            <div class="p-5 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
+              {(badgeStats.results as any[]).map((b: any) => (
+                <div class="bg-slate-50 dark:bg-slate-900 rounded-lg p-3 text-center">
+                  <div
+                    class={`w-12 h-12 mx-auto rounded-full bg-gradient-to-br ${b.color} flex items-center justify-center text-white shadow-md mb-2`}
+                  >
+                    <i class={`fas ${b.icon}`}></i>
+                  </div>
+                  <div class="text-xs font-bold text-slate-900 dark:text-white truncate">
+                    {b.name}
+                  </div>
+                  <div class="text-lg font-black text-indigo-600">{b.awarded_count}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </main>
+      <Footer />
+      <script
+        dangerouslySetInnerHTML={{
+          __html: `
+            document.querySelectorAll('.revoke-cert-btn').forEach(btn => {
+              btn.addEventListener('click', async (e) => {
+                const id = e.currentTarget.dataset.id;
+                if (!confirm('정말 이 수료증을 취소하시겠습니까?\\n취소된 수료증은 검증 페이지에서 "검증 실패"로 표시됩니다.')) return;
+                const reason = prompt('취소 사유를 입력하세요:', '관리자에 의한 취소');
+                if (reason === null) return;
+                const r = await fetch('/admin/certificates/' + id + '/revoke', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ reason }),
+                });
+                const data = await r.json();
+                if (data.success) {
+                  alert('수료증이 취소되었습니다.');
+                  location.reload();
+                } else {
+                  alert('오류: ' + (data.error || '취소 실패'));
+                }
+              });
+            });
+          `,
+        }}
+      ></script>
+    </>,
+    { title: '수료증 · 배지 관리' }
+  )
+})
+
+// ============ 관리자: 수료증 취소 ============
+adminRoutes.post('/certificates/:id/revoke', async (c) => {
+  const id = parseInt(c.req.param('id'))
+  const { reason = '관리자에 의한 취소' } = await c.req.json<any>().catch(() => ({}))
+
+  await c.env.DB.prepare(
+    `UPDATE certificates SET revoked = 1, revoked_reason = ?, revoked_at = CURRENT_TIMESTAMP WHERE id = ?`
+  )
+    .bind(reason, id)
+    .run()
+
+  return c.json({ success: true })
+})

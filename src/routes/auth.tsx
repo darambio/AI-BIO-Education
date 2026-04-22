@@ -240,6 +240,14 @@ authRoutes.post('/register', async (c) => {
     VALUES (?, 1, 'approved')
   `).bind(userId).run()
 
+  // 신규 가입 early_bird 배지 부여
+  try {
+    const { awardSignupBadges } = await import('../utils/badges')
+    await awardSignupBadges(c.env.DB, userId)
+  } catch (e) {
+    console.error('signup badge error:', e)
+  }
+
   const token = await generateToken(
     { id: userId, email, name, role: 'student' },
     c.env.JWT_SECRET

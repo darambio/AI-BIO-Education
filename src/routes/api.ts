@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { requireAuth } from '../utils/auth'
+import { evaluateBadges } from '../utils/badges'
 import type { Bindings, Variables } from '../types'
 
 export const apiRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>()
@@ -54,7 +55,13 @@ apiRoutes.post('/progress/complete', requireAuth, async (c) => {
     `).bind(user.id, chapter_id).run()
   }
 
-  return c.json({ success: true })
+  // 배지 평가
+  const newBadges = await evaluateBadges(c.env.DB, user.id, {
+    type: 'chapter_complete',
+    chapterId: chapter_id,
+  })
+
+  return c.json({ success: true, new_badges: newBadges })
 })
 
 // ============ 퀴즈 제출 ============
@@ -108,6 +115,17 @@ apiRoutes.post('/quiz/submit', requireAuth, async (c) => {
     }
   }
 
+  // 배지 평가 (통과 시)
+  let newBadges: any[] = []
+  if (passed) {
+    newBadges = await evaluateBadges(db, user.id, {
+      type: 'quiz_pass',
+      chapterId: quiz.chapter_id,
+      score,
+      percentage,
+    })
+  }
+
   return c.json({
     success: true,
     score,
@@ -116,6 +134,7 @@ apiRoutes.post('/quiz/submit', requireAuth, async (c) => {
     passed: !!passed,
     passing_score: quiz.passing_score,
     details,
+    new_badges: newBadges,
   })
 })
 

@@ -182,6 +182,17 @@ ${answer_text}
       }
     }
 
+    // 배지 평가 (서술형 통과)
+    let newBadges: any[] = []
+    if (passed) {
+      const { evaluateBadges } = await import('../utils/badges')
+      newBadges = await evaluateBadges(db, user.id, {
+        type: 'essay_pass',
+        chapterId: question.chapter_id,
+        score,
+      })
+    }
+
     return c.json({
       success: true,
       submission_id: submissionId,
@@ -190,6 +201,7 @@ ${answer_text}
       passing_score: question.passing_score,
       feedback: parsed,
       ai: { model: result.model, tokens: result.usage.total_tokens, cost: result.usage.estimated_cost_usd, demo: result.demo },
+      new_badges: newBadges,
     })
   } catch (e: any) {
     return c.json({ error: String(e?.message || e) }, 500)
@@ -316,12 +328,21 @@ ${code_text}
       success: true,
     })
 
+    // 배지 평가 (코드 리뷰)
+    const { evaluateBadges: evalCode } = await import('../utils/badges')
+    const newBadges = await evalCode(db, user.id, {
+      type: 'code_review',
+      chapterId: chapter_id || 0,
+      rating,
+    })
+
     return c.json({
       success: true,
       review_id: reviewId,
       rating,
       feedback: parsed,
       ai: { model: result.model, tokens: result.usage.total_tokens, cost: result.usage.estimated_cost_usd, demo: result.demo },
+      new_badges: newBadges,
     })
   } catch (e: any) {
     return c.json({ error: String(e?.message || e) }, 500)

@@ -47,6 +47,29 @@
 - ✅ **비디오 CMS** (챕터별 비디오 제공자/ID/URL/썸네일/자막/Colab 링크 편집 모달)
 - ✅ **AI 모니터링 대시보드** (`/admin/ai`) — 총 호출·토큰·비용, 기능별·일별·TOP10 사용자, 최근 20건 로그
 
+### 🏆 배지 & 수료증 시스템 (v1.4 - 2026-04-22 업데이트)
+- ✅ **배지 카탈로그 (16종, 6 카테고리)**: 진행도 / 퀴즈 / 서술형 / 코드 / 커뮤니티 / 특별
+  - Tier: Bronze (5) · Silver (3) · Gold (4) · Platinum (3) · 특별 (1)
+  - 대표 배지: 첫 챕터 완주, 절반의 영웅, 과정 수료(Gold), 스피드 러너(30일 내), 퀴즈 마스터, 퍼펙트 스코어, 트리플 퍼펙트, 딥 씽커, 클린 코더, 올라운더
+- ✅ **자동 수여 엔진** (`src/utils/badges.ts`)
+  - 챕터 완료·퀴즈 통과·서술형 통과·코드 리뷰·커뮤니티 포스트·회원가입 이벤트 훅
+  - 연쇄 수여: 예) 8번째 챕터 완료 시 `first_chapter`·`halfway_hero`·`course_complete` 동시 수여
+  - API 응답에 `new_badges[]`로 즉시 반환 → UI 토스트 노티 가능
+- ✅ **배지 컬렉션 페이지** (`/dashboard/badges`): 카테고리별 그리드, 획득/미획득 구분, 포인트 합계
+- ✅ **대시보드 배지 위젯**: 최근 6개 배지 + 진행률·수료증 CTA
+- ✅ **수료증 (Certificate)**
+  - 발급 요건: 전체 챕터 완료 + 전체 퀴즈 통과 (수동 "발급받기" 클릭 플로우)
+  - 등급 자동 계산: A+ (95+), A (90+), B+ (85+), B (80+), C+ (75+), C (70+), P (통과)
+  - 고유 검증 코드: `AIBIO-YYYY-XXXXXXXX` (Web Crypto 기반 8자)
+- ✅ **A4 가로 수료증 렌더**: 이중 보더·공식 도장·QR 검증 코드·A+ 등급·서명
+  - `/certificate/render/:code?print=1` → 자동 `window.print()` (PDF 저장 가능)
+- ✅ **공개 검증 페이지** (`/certificate/verify/:code`): 진위 확인 + 검증 로그 기록
+- ✅ **검증 코드 입력 폼** (`/certificate/verify`): QR 인식이 안 될 때 수동 입력
+- ✅ **관리자 수료증·배지 관리** (`/admin/certificates`)
+  - 통계 5종 (유효/취소/배지 총 지급/수여자 수/검증 수)
+  - 수료증 목록 + 취소(revoke) 기능 (사유 기록)
+  - 배지 수여 Top 10 유저 + 배지별 지급 횟수 차트
+
 ### 🤖 AI 기능 통합 (v1.3 - 2026-04-22 업데이트)
 - ✅ **OpenAI Chat Completions 클라이언트** (Cloudflare Workers fetch 기반, SDK 불필요)
   - 기본 모델 `gpt-4o-mini` (환경변수로 변경 가능), JSON 응답 모드, 30초 타임아웃
@@ -112,6 +135,16 @@
 | `GET /community/new` | 새 글 작성 | 로그인 필요 |
 | `GET /community/post/:id` | 게시글 상세 | 공개 |
 | `GET /admin` | 관리자 대시보드 | admin |
+| `GET /admin/certificates` | 수료증·배지 관리 | admin |
+| `POST /admin/certificates/:id/revoke` | 수료증 취소 | admin |
+| `GET /dashboard/badges` | 내 배지 컬렉션 | 로그인 필요 |
+| `GET /certificate/my` | 내 수료증 (발급/조회) | 로그인 필요 |
+| `GET /certificate/api/eligibility` | 수료 요건 현황 조회 | 로그인 필요 |
+| `POST /certificate/api/issue` | 수료증 발급 요청 | 로그인 필요 |
+| `GET /certificate/api/my-badges` | 내 배지 + 전체 카탈로그 | 로그인 필요 |
+| `GET /certificate/render/:code` | 수료증 A4 렌더 (iframe/인쇄) | 공개 |
+| `GET /certificate/verify/:code` | 수료증 공개 검증 페이지 | 공개 |
+| `GET /certificate/verify` | 검증 코드 수동 입력 폼 | 공개 |
 | `GET /api/health` | 헬스 체크 | 공개 |
 | `GET /api/chapters` | 챕터 목록 | 공개 |
 
@@ -125,7 +158,7 @@
 
 ## Data Architecture
 - **Storage**: Cloudflare D1 (SQLite)
-- **Tables**: `users`, `courses`, `modules`, `chapters`, `lessons`, `enrollments`, `progress`, `quizzes`, `quiz_questions`, `quiz_attempts`, `posts`, `comments`, `instructors`, `faqs`, `certificates`, `video_progress`, `video_events`, `essay_questions`, `essay_submissions`, `code_reviews`, `chat_sessions`, `chat_messages`, `ai_usage_log`
+- **Tables**: `users`, `courses`, `modules`, `chapters`, `lessons`, `enrollments`, `progress`, `quizzes`, `quiz_questions`, `quiz_attempts`, `posts`, `comments`, `instructors`, `faqs`, `video_progress`, `video_events`, `essay_questions`, `essay_submissions`, `code_reviews`, `chat_sessions`, `chat_messages`, `ai_usage_log`, `badges`, `user_badges`, `certificates`, `certificate_verifications`
 - **Video columns**: `chapters.video_provider` (youtube|vimeo|cloudflare_stream|direct|none), `video_id`, `video_duration_seconds`, `captions_url`, `preview_seconds`, `thumbnail_url`
 - **Migrations**: `0001_initial_schema.sql`, `0002_video_platform.sql`, `0003_seed_videos.sql`, `0004_ai_features.sql`, `0005_seed_essays.sql`
 - **AI Integration**: OpenAI Chat Completions API (`gpt-4o-mini` 기본), fetch 기반 래퍼 `src/utils/openai.ts`
