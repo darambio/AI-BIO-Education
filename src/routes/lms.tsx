@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { Header, Footer } from '../components/layout'
+import { VideoPlayer } from '../components/video-player'
 import type { Bindings, Variables } from '../types'
 
 export const lmsRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>()
@@ -52,6 +53,16 @@ lmsRoutes.get('/chapter/:id', async (c) => {
     `).bind(user.id, chapterId).first<any>()
   }
 
+  // 비디오 이어보기 정보
+  let videoProgress: any = null
+  if (user) {
+    videoProgress = await db.prepare(`
+      SELECT current_seconds, max_seconds, completed, playback_speed
+      FROM video_progress
+      WHERE user_id = ? AND chapter_id = ? AND lesson_id IS NULL
+    `).bind(user.id, chapterId).first<any>()
+  }
+
   const quiz = await db.prepare(`SELECT * FROM quizzes WHERE chapter_id = ?`).bind(chapterId).first<any>()
   const objectives = JSON.parse(chapter.learning_objectives || '[]')
 
@@ -98,12 +109,19 @@ lmsRoutes.get('/chapter/:id', async (c) => {
 
         {/* 메인 학습 영역 */}
         <div class="lg:col-span-3 space-y-6">
-          {/* 비디오 플레이어 */}
-          {chapter.video_url && (
-            <div class="bg-black rounded-2xl overflow-hidden shadow-lg aspect-video">
-              <iframe src={chapter.video_url} class="w-full h-full" allowfullscreen allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe>
-            </div>
-          )}
+          {/* 비디오 플레이어 (통합 컴포넌트) */}
+          <VideoPlayer
+            provider={chapter.video_provider || 'none'}
+            videoId={chapter.video_id}
+            videoUrl={chapter.video_url}
+            captionsUrl={chapter.captions_url}
+            durationSeconds={chapter.video_duration_seconds || 0}
+            chapterId={chapter.id}
+            userName={user?.name}
+            userId={user?.id}
+            resumeSeconds={videoProgress?.current_seconds || 0}
+            thumbnailUrl={chapter.thumbnail_url}
+          />
 
           {/* 챕터 소개 */}
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800">
@@ -304,6 +322,9 @@ print(f"최대: {expression.max():.2f} ({genes[expression.argmax()]})")
           )}
         </aside>
       </div>
+
+      {/* 비디오 플레이어 진도 추적 스크립트 */}
+      <script src="/static/video-player.js" defer></script>
 
       {/* Pyodide 스크립트 */}
       <script src="https://cdn.jsdelivr.net/pyodide/v0.26.2/full/pyodide.js"></script>

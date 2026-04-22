@@ -282,7 +282,7 @@ adminRoutes.post('/enrollments/:id/approve', async (c) => {
 adminRoutes.get('/content', async (c) => {
   const user = c.get('user')!
   const chapters = await c.env.DB.prepare(`
-    SELECT ch.*, m.title AS module_title,
+    SELECT ch.*, m.title AS module_title, m.color AS module_color, m.icon AS module_icon,
       (SELECT COUNT(*) FROM lessons WHERE chapter_id = ch.id) AS lesson_count,
       (SELECT COUNT(*) FROM quiz_questions qq JOIN quizzes q ON q.id = qq.quiz_id WHERE q.chapter_id = ch.id) AS question_count
     FROM chapters ch
@@ -290,34 +290,319 @@ adminRoutes.get('/content', async (c) => {
     ORDER BY ch.chapter_num
   `).all()
 
+  const providerLabels: Record<string, string> = {
+    youtube: 'YouTube',
+    vimeo: 'Vimeo',
+    cloudflare_stream: 'Cloudflare Stream',
+    direct: '직접 URL',
+    none: '미지정',
+  }
+  const providerColors: Record<string, string> = {
+    youtube: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
+    vimeo: 'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300',
+    cloudflare_stream: 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300',
+    direct: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
+    none: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
+  }
+
   return c.render(
     <>
       <Header user={user} current="admin" />
-      <div class="max-w-7xl mx-auto px-4 py-8">
-        <h1 class="text-3xl font-black text-dark-text dark:text-slate-100 mb-6">콘텐츠 관리 (CMS)</h1>
-        <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6 text-sm text-blue-800">
-          <i class="fa-solid fa-info-circle mr-2"></i> 현재는 시드 데이터 기반 읽기 전용 모드입니다. 추후 Phase에서 콘텐츠 편집 기능이 활성화됩니다.
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="flex items-center justify-between mb-6 flex-wrap gap-3">
+          <div>
+            <h1 class="text-3xl font-black text-dark-text dark:text-slate-100">콘텐츠 관리 (CMS)</h1>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">챕터별 비디오·실습·메타데이터를 관리합니다.</p>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <span class="px-3 py-1.5 bg-accent dark:bg-primary-900/30 text-primary rounded-lg font-bold">
+              <i class="fa-solid fa-video mr-1"></i> 비디오 CMS v1
+            </span>
+          </div>
         </div>
+
+        <div class="bg-gradient-to-r from-primary-50 to-accent dark:from-primary-900/30 dark:to-slate-800 border border-primary-200 dark:border-primary-800 rounded-xl p-4 mb-6 text-sm text-slate-700 dark:text-slate-300">
+          <i class="fa-solid fa-circle-info text-primary mr-2"></i>
+          각 챕터 카드의 <strong>비디오 편집</strong> 버튼을 눌러 YouTube·Vimeo·Cloudflare Stream·직접 URL 중 원하는 제공자를 선택해 영상을 연결할 수 있습니다.
+        </div>
+
         <div class="grid md:grid-cols-2 gap-4">
-          {(chapters.results as any[]).map(ch => (
-            <div class="bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800">
-              <div class="flex items-start justify-between mb-2">
-                <div>
-                  <div class="text-xs text-slate-400 dark:text-slate-500">{ch.module_title}</div>
-                  <div class="font-black text-dark-text dark:text-slate-100">제{ch.chapter_num}장. {ch.title}</div>
+          {(chapters.results as any[]).map(ch => {
+            const prov = ch.video_provider || 'none'
+            const hasVideo = prov !== 'none' && (ch.video_id || ch.video_url)
+            return (
+              <div class="bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 flex flex-col">
+                <div class="flex items-start justify-between mb-3">
+                  <div class="flex-1 min-w-0">
+                    <div class="text-xs flex items-center gap-1" style={`color:${ch.module_color}`}>
+                      <i class={`fa-solid ${ch.module_icon}`}></i>
+                      <span>{ch.module_title}</span>
+                    </div>
+                    <div class="font-black text-dark-text dark:text-slate-100 truncate">제{ch.chapter_num}장. {ch.title}</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">{ch.subtitle}</div>
+                  </div>
+                  <span class="text-[10px] bg-accent dark:bg-primary-900/30 text-primary px-2 py-1 rounded shrink-0">{ch.level}</span>
                 </div>
-                <span class="text-[10px] bg-accent dark:bg-primary-900/30 text-primary px-2 py-1 rounded">{ch.level}</span>
+
+                {/* 비디오 상태 */}
+                <div class="bg-slate-50 dark:bg-slate-800/50 rounded-lg p-3 mb-3 border border-slate-100 dark:border-slate-800">
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                      <i class="fa-solid fa-film mr-1"></i> 비디오
+                    </span>
+                    <span class={`text-[10px] px-2 py-0.5 rounded font-bold ${providerColors[prov]}`}>{providerLabels[prov]}</span>
+                  </div>
+                  {hasVideo ? (
+                    <div class="text-xs text-slate-600 dark:text-slate-400 space-y-1">
+                      <div class="font-mono truncate" title={ch.video_id || ch.video_url}>
+                        <i class="fa-solid fa-hashtag mr-1 text-slate-400"></i>
+                        {ch.video_id || ch.video_url}
+                      </div>
+                      <div class="flex items-center gap-3 text-[11px]">
+                        <span><i class="fa-regular fa-clock mr-1"></i>{ch.video_duration_seconds ? `${Math.floor(ch.video_duration_seconds/60)}분 ${ch.video_duration_seconds%60}초` : '-'}</span>
+                        {ch.captions_url && <span class="text-brand-green"><i class="fa-solid fa-closed-captioning mr-1"></i>자막</span>}
+                      </div>
+                    </div>
+                  ) : (
+                    <div class="text-xs text-slate-400 dark:text-slate-500 italic">
+                      <i class="fa-solid fa-video-slash mr-1"></i> 비디오가 연결되지 않았습니다
+                    </div>
+                  )}
+                </div>
+
+                {/* 메타 통계 */}
+                <div class="flex gap-3 text-xs text-slate-500 dark:text-slate-400 mb-3">
+                  <span><i class="fa-solid fa-file-lines"></i> 레슨 {ch.lesson_count}개</span>
+                  <span><i class="fa-solid fa-circle-question"></i> 문제 {ch.question_count}개</span>
+                  <span><i class="fa-regular fa-clock"></i> {ch.duration_minutes}분</span>
+                </div>
+
+                {/* 액션 */}
+                <div class="flex gap-2 mt-auto pt-3 border-t border-slate-100 dark:border-slate-800">
+                  <button
+                    type="button"
+                    data-edit-video
+                    data-id={ch.id}
+                    data-provider={prov}
+                    data-video-id={ch.video_id || ''}
+                    data-video-url={ch.video_url || ''}
+                    data-duration={ch.video_duration_seconds || 0}
+                    data-thumbnail={ch.thumbnail_url || ''}
+                    data-captions={ch.captions_url || ''}
+                    data-preview={ch.preview_seconds || 0}
+                    data-colab={ch.colab_url || ''}
+                    data-title={ch.title}
+                    data-chapter-num={ch.chapter_num}
+                    class="flex-1 px-3 py-2 bg-primary hover:bg-secondary text-white text-xs font-bold rounded-lg transition"
+                  >
+                    <i class="fa-solid fa-pen-to-square mr-1"></i> 비디오 편집
+                  </button>
+                  <a
+                    href={`/learn/chapter/${ch.id}`}
+                    target="_blank"
+                    class="px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold rounded-lg transition"
+                  >
+                    <i class="fa-solid fa-eye"></i> 미리보기
+                  </a>
+                </div>
               </div>
-              <div class="text-xs text-slate-500 dark:text-slate-400 mb-3">{ch.subtitle}</div>
-              <div class="flex gap-3 text-xs text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-100 dark:border-slate-800">
-                <span><i class="fa-solid fa-file-lines"></i> 레슨 {ch.lesson_count}개</span>
-                <span><i class="fa-solid fa-circle-question"></i> 문제 {ch.question_count}개</span>
-                <span><i class="fa-regular fa-clock"></i> {ch.duration_minutes}분</span>
-              </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       </div>
+
+      {/* ============ 비디오 편집 모달 ============ */}
+      <div id="video-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+          <div class="sticky top-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-4 flex items-center justify-between">
+            <div>
+              <h2 class="text-xl font-black text-dark-text dark:text-slate-100">
+                <i class="fa-solid fa-film text-primary mr-2"></i>
+                <span id="modal-title">비디오 편집</span>
+              </h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1" id="modal-subtitle"></p>
+            </div>
+            <button type="button" data-close-modal class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+
+          <form id="video-form" class="p-6 space-y-4">
+            <input type="hidden" id="f-chapter-id" />
+
+            {/* 제공자 선택 */}
+            <div>
+              <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">비디오 제공자</label>
+              <div class="grid grid-cols-2 md:grid-cols-5 gap-2">
+                {['youtube', 'vimeo', 'cloudflare_stream', 'direct', 'none'].map(p => (
+                  <label class="cursor-pointer">
+                    <input type="radio" name="video_provider" value={p} class="peer sr-only" />
+                    <div class="text-center p-2 rounded-lg border-2 border-slate-200 dark:border-slate-700 peer-checked:border-primary peer-checked:bg-primary-50 dark:peer-checked:bg-primary-900/30 text-xs font-bold transition">
+                      <div class="text-lg mb-0.5">
+                        {p === 'youtube' && <i class="fa-brands fa-youtube text-red-500"></i>}
+                        {p === 'vimeo' && <i class="fa-brands fa-vimeo-v text-sky-500"></i>}
+                        {p === 'cloudflare_stream' && <i class="fa-brands fa-cloudflare text-orange-500"></i>}
+                        {p === 'direct' && <i class="fa-solid fa-link text-emerald-500"></i>}
+                        {p === 'none' && <i class="fa-solid fa-ban text-slate-400"></i>}
+                      </div>
+                      <div class="text-slate-700 dark:text-slate-300">{providerLabels[p]}</div>
+                    </div>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {/* Video ID (YouTube/Vimeo/Cloudflare) */}
+            <div id="field-video-id">
+              <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Video ID <span class="text-slate-400 dark:text-slate-500 font-normal text-xs">(YouTube/Vimeo/Cloudflare Stream)</span>
+              </label>
+              <input type="text" name="video_id" placeholder="예: aircAruvnKk (YouTube ID)"
+                class="w-full px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-primary focus:border-primary font-mono text-sm" />
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                YouTube URL의 <code>v=</code> 뒤 문자열 / Vimeo URL의 마지막 숫자 / Cloudflare Stream UID
+              </p>
+            </div>
+
+            {/* Video URL (direct) */}
+            <div id="field-video-url">
+              <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
+                비디오 URL <span class="text-slate-400 dark:text-slate-500 font-normal text-xs">(직접 URL)</span>
+              </label>
+              <input type="url" name="video_url" placeholder="https://.../video.mp4"
+                class="w-full px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-primary focus:border-primary text-sm" />
+            </div>
+
+            {/* 메타 정보 */}
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">길이 (초)</label>
+                <input type="number" name="video_duration_seconds" min="0" placeholder="600"
+                  class="w-full px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-primary" />
+              </div>
+              <div>
+                <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">미리보기 (초)</label>
+                <input type="number" name="preview_seconds" min="0" placeholder="0"
+                  class="w-full px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-primary" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">썸네일 URL</label>
+              <input type="url" name="thumbnail_url" placeholder="https://..."
+                class="w-full px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-primary text-sm" />
+            </div>
+
+            <div>
+              <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">자막 URL (WebVTT)</label>
+              <input type="url" name="captions_url" placeholder="https://.../captions.vtt"
+                class="w-full px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-primary text-sm" />
+            </div>
+
+            <div>
+              <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Colab 노트북 URL</label>
+              <input type="url" name="colab_url" placeholder="https://colab.research.google.com/..."
+                class="w-full px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-primary text-sm" />
+            </div>
+
+            <div id="save-status" class="hidden text-sm p-3 rounded-lg"></div>
+
+            <div class="flex gap-2 pt-2 sticky bottom-0 bg-white dark:bg-slate-900">
+              <button type="submit" class="flex-1 px-5 py-3 bg-primary hover:bg-secondary text-white font-black rounded-lg">
+                <i class="fa-solid fa-save mr-2"></i> 저장
+              </button>
+              <button type="button" data-close-modal class="px-5 py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold rounded-lg">취소</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <script dangerouslySetInnerHTML={{ __html: `
+        const modal = document.getElementById('video-modal');
+        const form = document.getElementById('video-form');
+        const status = document.getElementById('save-status');
+
+        function openModal(data) {
+          document.getElementById('f-chapter-id').value = data.id;
+          document.getElementById('modal-title').textContent = '제' + data.chapterNum + '장 비디오 편집';
+          document.getElementById('modal-subtitle').textContent = data.title;
+          form.querySelectorAll('input[name="video_provider"]').forEach(r => r.checked = (r.value === data.provider));
+          form.video_id.value = data.videoId || '';
+          form.video_url.value = data.videoUrl || '';
+          form.video_duration_seconds.value = data.duration || '';
+          form.preview_seconds.value = data.preview || 0;
+          form.thumbnail_url.value = data.thumbnail || '';
+          form.captions_url.value = data.captions || '';
+          form.colab_url.value = data.colab || '';
+          status.classList.add('hidden');
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+        }
+        function closeModal() {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+
+        document.querySelectorAll('[data-edit-video]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            openModal({
+              id: btn.dataset.id,
+              provider: btn.dataset.provider,
+              videoId: btn.dataset.videoId,
+              videoUrl: btn.dataset.videoUrl,
+              duration: btn.dataset.duration,
+              thumbnail: btn.dataset.thumbnail,
+              captions: btn.dataset.captions,
+              preview: btn.dataset.preview,
+              colab: btn.dataset.colab,
+              title: btn.dataset.title,
+              chapterNum: btn.dataset.chapterNum,
+            });
+          });
+        });
+
+        document.querySelectorAll('[data-close-modal]').forEach(el => el.addEventListener('click', closeModal));
+        modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const id = document.getElementById('f-chapter-id').value;
+          const fd = new FormData(form);
+          const payload = {
+            video_provider: fd.get('video_provider'),
+            video_id: fd.get('video_id') || null,
+            video_url: fd.get('video_url') || null,
+            video_duration_seconds: Number(fd.get('video_duration_seconds')) || 0,
+            preview_seconds: Number(fd.get('preview_seconds')) || 0,
+            thumbnail_url: fd.get('thumbnail_url') || null,
+            captions_url: fd.get('captions_url') || null,
+            colab_url: fd.get('colab_url') || null,
+          };
+          status.textContent = '저장 중...';
+          status.className = 'text-sm p-3 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300';
+
+          try {
+            const res = await fetch('/api/admin/chapters/' + id + '/video', {
+              method: 'PUT',
+              headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify(payload),
+            });
+            if (res.ok) {
+              status.textContent = '✓ 저장되었습니다. 페이지를 새로고침합니다...';
+              status.className = 'text-sm p-3 rounded-lg bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-300';
+              setTimeout(() => location.reload(), 800);
+            } else {
+              const err = await res.text();
+              status.textContent = '✗ 저장 실패: ' + err;
+              status.className = 'text-sm p-3 rounded-lg bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300';
+            }
+          } catch (e) {
+            status.textContent = '✗ 네트워크 오류: ' + e.message;
+            status.className = 'text-sm p-3 rounded-lg bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300';
+          }
+        });
+      `}} />
+
       <Footer />
     </>,
     { title: '콘텐츠 관리' }

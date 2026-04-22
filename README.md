@@ -44,6 +44,18 @@
 
 ### 🛠 관리자
 - ✅ 관리자 대시보드 (사용자·수강·콘텐츠 통계)
+- ✅ **비디오 CMS** (챕터별 비디오 제공자/ID/URL/썸네일/자막/Colab 링크 편집 모달)
+
+### 🎥 비디오 플랫폼 통합 (v1.2 - 2026-04-22 업데이트)
+- ✅ **멀티 플랫폼 지원**: YouTube / Vimeo / Cloudflare Stream / 직접 URL
+- ✅ **VideoPlayer 컴포넌트**: 16:9 반응형, provider 별 자동 iframe/video 선택
+- ✅ **진도 추적**: YouTube IFrame API, Vimeo Player.js, HTML5 이벤트 통합
+  - 10초 주기 자동 저장 / pause·ended 시 즉시 저장 / 이탈 시 `beforeunload` 저장
+  - 90% 이상 시청 시 챕터 완료 자동 반영
+- ✅ **이어보기**: 마지막 재생 지점 저장 → 사이드 버튼으로 복귀
+- ✅ **워터마크 오버레이**: 사용자 이름 + 실시간 타임스탬프 (공유 억제)
+- ✅ **자막(WebVTT) 지원**: 직접 비디오 모드에서 `<track>` 자동 부착
+- ✅ **8개 챕터 기본 영상 시드**: 3Blue1Brown·딥러닝 관련 YouTube 강의 연결
 
 ## 기능 엔트리 URL 정리
 
@@ -64,6 +76,10 @@
 | `GET /learn/quiz/:chapterId` | 퀴즈 응시 | 로그인 필요 |
 | `POST /api/quiz/submit` | 퀴즈 제출 (자동 채점) | 로그인 필요 |
 | `POST /api/progress/update` | 진도 업데이트 | 로그인 필요 |
+| `POST /api/video/progress` | 비디오 시청 진도 저장 | 로그인 필요 |
+| `GET /api/video/progress/:chapterId` | 비디오 이어보기 정보 조회 | 로그인 필요 |
+| `PUT /api/admin/chapters/:id/video` | 챕터 비디오 정보 수정 | admin/instructor |
+| `GET /admin/content` | 비디오 CMS (챕터별 편집 모달) | admin |
 | `GET /community` | 커뮤니티 목록 | 공개 |
 | `GET /community/new` | 새 글 작성 | 로그인 필요 |
 | `GET /community/post/:id` | 게시글 상세 | 공개 |
@@ -81,7 +97,9 @@
 
 ## Data Architecture
 - **Storage**: Cloudflare D1 (SQLite)
-- **Tables**: `users`, `courses`, `modules`, `chapters`, `lessons`, `enrollments`, `progress`, `quizzes`, `quiz_questions`, `quiz_attempts`, `posts`, `comments`, `instructors`, `faqs`, `certificates`
+- **Tables**: `users`, `courses`, `modules`, `chapters`, `lessons`, `enrollments`, `progress`, `quizzes`, `quiz_questions`, `quiz_attempts`, `posts`, `comments`, `instructors`, `faqs`, `certificates`, `video_progress`, `video_events`
+- **Video columns**: `chapters.video_provider` (youtube|vimeo|cloudflare_stream|direct|none), `video_id`, `video_duration_seconds`, `captions_url`, `preview_seconds`, `thumbnail_url`
+- **Migrations**: `0001_initial_schema.sql`, `0002_video_platform.sql`, `0003_seed_videos.sql`
 - **Auth**: JWT (HS256) stored in HttpOnly cookie `auth_token`, 7-day expiry
 
 ## 기술 스택
@@ -93,7 +111,8 @@
 - **Deployment**: Cloudflare Pages (예정)
 
 ## 미구현 / 추후 진행 (Phase 2+)
-- [ ] 비디오 스트리밍(Cloudflare Stream 연동)
+- [x] ~~비디오 스트리밍(Cloudflare Stream 연동)~~ → ✅ v1.2에서 멀티 플랫폼(YouTube/Vimeo/CF Stream/직접) 완료
+- [ ] HLS/DASH 적응형 스트리밍 최적화 (Cloudflare Stream 실제 UID 연결 필요)
 - [ ] AI 기반 서술형 자동 채점 (OpenAI API)
 - [ ] 인증서 PDF 자동 발급 (jsPDF)
 - [ ] 실제 결제 연동 (Stripe/토스페이먼츠)
@@ -130,4 +149,4 @@ pm2 logs webapp --nostream  # 로그 확인
 - **Platform**: Cloudflare Pages (예정)
 - **Status**: ✅ Development active (sandbox)
 - **Tech Stack**: Hono + TypeScript + Tailwind + D1
-- **Last Updated**: 2026-04-22 (v1.1.0 — UI/UX 고도화)
+- **Last Updated**: 2026-04-22 (v1.2.0 — 비디오 플랫폼 통합)
