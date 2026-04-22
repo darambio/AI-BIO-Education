@@ -1,0 +1,297 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================
+   AI-BIO LMS — Design System
+   ============================================ */
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    @apply bg-slate-50 text-dark-text font-sans;
+  }
+
+  /* Dark mode body */
+  html.dark body {
+    @apply bg-slate-950 text-slate-100;
+  }
+
+  /* Focus ring accessibility */
+  *:focus-visible {
+    @apply outline-none ring-2 ring-secondary ring-offset-2 ring-offset-white;
+  }
+
+  html.dark *:focus-visible {
+    @apply ring-offset-slate-950;
+  }
+
+  /* Headings */
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-display tracking-tight;
+  }
+}
+
+@layer components {
+  /* ---------- Buttons ---------- */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-semibold text-sm transition-all duration-200 select-none;
+  }
+  .btn-primary {
+    @apply btn bg-primary text-white hover:bg-primary-700 shadow-soft hover:shadow-brand active:scale-[0.98];
+  }
+  .btn-secondary {
+    @apply btn bg-secondary text-white hover:bg-secondary-600 shadow-soft hover:shadow-brand active:scale-[0.98];
+  }
+  .btn-outline {
+    @apply btn border-2 border-primary text-primary hover:bg-primary hover:text-white;
+  }
+  .btn-ghost {
+    @apply btn text-slate-600 hover:text-primary hover:bg-accent;
+  }
+  .btn-lg {
+    @apply px-6 py-3 text-base;
+  }
+  .btn-sm {
+    @apply px-3 py-1.5 text-xs;
+  }
+
+  /* ---------- Cards ---------- */
+  .card {
+    @apply bg-white rounded-2xl shadow-soft border border-slate-200/60 overflow-hidden;
+  }
+  .card-hover {
+    @apply card transition-all duration-300 hover:shadow-card-hover hover:-translate-y-1 hover:border-secondary/30;
+  }
+  .card-body {
+    @apply p-6;
+  }
+
+  html.dark .card {
+    @apply bg-slate-900 border-slate-800;
+  }
+
+  /* ---------- Badges ---------- */
+  .badge {
+    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold;
+  }
+  .badge-primary { @apply badge bg-primary/10 text-primary; }
+  .badge-secondary { @apply badge bg-secondary/10 text-secondary; }
+  .badge-success { @apply badge bg-brand-green/10 text-brand-green; }
+  .badge-warning { @apply badge bg-brand-orange/10 text-brand-orange; }
+  .badge-danger { @apply badge bg-brand-red/10 text-brand-red; }
+  .badge-purple { @apply badge bg-brand-purple/10 text-brand-purple; }
+
+  /* ---------- Form ---------- */
+  .form-input {
+    @apply w-full px-4 py-2.5 border border-slate-300 rounded-lg bg-white text-dark-text placeholder:text-slate-400 focus:border-secondary focus:ring-2 focus:ring-secondary/20 transition;
+  }
+  html.dark .form-input {
+    @apply bg-slate-800 border-slate-700 text-slate-100 placeholder:text-slate-500;
+  }
+  .form-label {
+    @apply block text-sm font-semibold text-dark-text mb-1.5;
+  }
+  html.dark .form-label {
+    @apply text-slate-200;
+  }
+
+  /* ---------- Prose (Lesson content) ---------- */
+  .prose {
+    @apply text-slate-700 leading-relaxed;
+  }
+  .prose h3 {
+    @apply text-lg font-bold text-primary mt-6 mb-3;
+  }
+  .prose h4 {
+    @apply font-bold text-secondary mt-5 mb-2;
+  }
+  .prose p {
+    @apply mb-3;
+  }
+  .prose ul, .prose ol {
+    @apply my-2 ml-5 pl-2;
+  }
+  .prose ul { list-style: disc; }
+  .prose ol { list-style: decimal; }
+  .prose li { @apply mb-1; }
+  .prose strong { @apply text-primary font-bold; }
+  .prose code {
+    @apply bg-slate-100 px-1.5 py-0.5 rounded text-[0.85em] text-secondary font-mono;
+  }
+  .prose table {
+    @apply w-full my-4 border-collapse text-sm;
+  }
+  .prose th {
+    @apply bg-primary text-white px-3 py-2 text-left font-bold;
+  }
+  .prose td {
+    @apply px-3 py-2 border border-slate-200;
+  }
+  .prose tr:nth-child(even) td {
+    @apply bg-slate-50;
+  }
+
+  html.dark .prose {
+    @apply text-slate-300;
+  }
+  html.dark .prose h3 { @apply text-secondary-300; }
+  html.dark .prose h4 { @apply text-secondary-400; }
+  html.dark .prose strong { @apply text-secondary-200; }
+  html.dark .prose code {
+    @apply bg-slate-800 text-secondary-300;
+  }
+  html.dark .prose td {
+    @apply border-slate-700;
+  }
+  html.dark .prose tr:nth-child(even) td {
+    @apply bg-slate-900;
+  }
+
+  /* ---------- Glass / Blur Navbar ---------- */
+  .glass-nav {
+    @apply backdrop-blur-xl bg-white/80 border-b border-slate-200/60;
+  }
+  html.dark .glass-nav {
+    @apply bg-slate-950/80 border-slate-800;
+  }
+
+  /* ---------- Progress bar ---------- */
+  .progress-bar {
+    @apply w-full h-2 bg-slate-200 rounded-full overflow-hidden;
+  }
+  html.dark .progress-bar {
+    @apply bg-slate-800;
+  }
+  .progress-bar-fill {
+    @apply h-full bg-gradient-to-r from-secondary to-primary transition-all duration-500 rounded-full;
+  }
+
+  /* ---------- Section containers ---------- */
+  .section {
+    @apply py-16 md:py-24;
+  }
+  .container-narrow {
+    @apply max-w-5xl mx-auto px-4 sm:px-6 lg:px-8;
+  }
+  .container-wide {
+    @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8;
+  }
+
+  /* ---------- Hero gradient text ---------- */
+  .gradient-text {
+    @apply bg-gradient-to-r from-secondary via-secondary-400 to-primary bg-clip-text text-transparent;
+  }
+}
+
+@layer utilities {
+  /* Hide scrollbar but keep scrolling */
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Text balance */
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  /* Subtle grid background */
+  .bg-grid {
+    background-image:
+      linear-gradient(rgba(27, 58, 92, 0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(27, 58, 92, 0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+  html.dark .bg-grid {
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  }
+}
+
+/* ============================================
+   Browser Customizations
+   ============================================ */
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 5px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+html.dark ::-webkit-scrollbar-track {
+  background: #0f172a;
+}
+html.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+/* Accordion chevron animation */
+details[open] summary i.fa-chevron-down {
+  transform: rotate(180deg);
+}
+details summary i.fa-chevron-down {
+  transition: transform 0.2s;
+}
+
+/* Radio / checkbox tint */
+input[type="radio"], input[type="checkbox"] {
+  accent-color: #1B3A5C;
+}
+html.dark input[type="radio"], html.dark input[type="checkbox"] {
+  accent-color: #539BC7;
+}
+
+/* Code editor textarea */
+#py-editor {
+  font-family: 'JetBrains Mono', monospace;
+  resize: vertical;
+  tab-size: 4;
+}
+
+/* Ensure main is tall enough */
+main { min-height: 60vh; }
+
+/* Print-friendly */
+@media print {
+  header, footer, nav { display: none !important; }
+}
+
+/* ============================================
+   Entrance Animations (on page load)
+   ============================================ */
+.animate-on-load {
+  animation: fadeInUp 0.6s ease-out both;
+}
+
+/* Stagger children */
+.stagger > * {
+  animation: fadeInUp 0.6s ease-out both;
+}
+.stagger > *:nth-child(1) { animation-delay: 0.05s; }
+.stagger > *:nth-child(2) { animation-delay: 0.1s; }
+.stagger > *:nth-child(3) { animation-delay: 0.15s; }
+.stagger > *:nth-child(4) { animation-delay: 0.2s; }
+.stagger > *:nth-child(5) { animation-delay: 0.25s; }
+.stagger > *:nth-child(6) { animation-delay: 0.3s; }

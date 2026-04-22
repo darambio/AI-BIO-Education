@@ -69,16 +69,16 @@ communityRoutes.get('/', async (c) => {
         )}
 
         {/* 게시글 리스트 */}
-        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
           {(posts.results as any[]).length === 0 ? (
-            <div class="p-12 text-center text-slate-500">
+            <div class="p-12 text-center text-slate-500 dark:text-slate-400">
               <i class="fa-solid fa-folder-open text-5xl mb-3 text-slate-300"></i>
               <div>아직 게시글이 없습니다.</div>
             </div>
           ) : (
-            <ul class="divide-y divide-slate-100">
+            <ul class="divide-y divide-slate-100 dark:divide-slate-800">
               {(posts.results as any[]).map(p => (
-                <li class="hover:bg-slate-50 transition">
+                <li class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
                   <a href={`/community/post/${p.id}`} class="flex items-center gap-4 p-5">
                     <div class="flex-shrink-0">
                       <div class="w-12 h-12 rounded-full bg-gradient-to-br from-secondary to-primary text-white flex items-center justify-center font-black">
@@ -90,13 +90,13 @@ communityRoutes.get('/', async (c) => {
                         {p.is_pinned ? <span class="text-[10px] bg-red-500 text-white px-1.5 py-0.5 rounded"><i class="fa-solid fa-thumbtack"></i> 공지</span> : null}
                         {p.is_solved ? <span class="text-[10px] bg-brand-green text-white px-1.5 py-0.5 rounded"><i class="fa-solid fa-check"></i> 해결</span> : null}
                         {p.chapter_num && (
-                          <span class="text-[10px] bg-accent text-primary px-2 py-0.5 rounded">제{p.chapter_num}장</span>
+                          <span class="text-[10px] bg-accent dark:bg-primary-900/30 text-primary px-2 py-0.5 rounded">제{p.chapter_num}장</span>
                         )}
                         {p.author_role === 'instructor' && <span class="text-[10px] bg-secondary text-white px-1.5 py-0.5 rounded">강사</span>}
                         {p.author_role === 'admin' && <span class="text-[10px] bg-brand-orange text-white px-1.5 py-0.5 rounded">ADMIN</span>}
                       </div>
-                      <div class="font-bold text-dark-text truncate">{p.title}</div>
-                      <div class="flex items-center gap-3 text-xs text-slate-500 mt-1">
+                      <div class="font-bold text-dark-text dark:text-slate-100 truncate">{p.title}</div>
+                      <div class="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 mt-1">
                         <span><i class="fa-solid fa-user"></i> {p.author_name}</span>
                         <span><i class="fa-regular fa-clock"></i> {new Date(p.created_at).toLocaleDateString('ko-KR')}</span>
                         <span><i class="fa-regular fa-eye"></i> {p.view_count}</span>
@@ -130,11 +130,11 @@ communityRoutes.get('/new', requireAuth, async (c) => {
     <>
       <Header user={user} current="community" />
       <div class="max-w-3xl mx-auto px-4 py-8">
-        <h1 class="text-3xl font-black text-dark-text mb-6">새 글 작성</h1>
-        <form method="POST" action="/community/new" class="bg-white rounded-2xl p-6 border border-slate-200 space-y-4">
+        <h1 class="text-3xl font-black text-dark-text dark:text-slate-100 mb-6">새 글 작성</h1>
+        <form method="POST" action="/community/new" class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 space-y-4">
           <div>
             <label class="block text-sm font-bold mb-1">카테고리</label>
-            <select name="category" class="w-full px-4 py-2.5 border border-slate-300 rounded-lg">
+            <select name="category" class="w-full px-4 py-2.5 border border-slate-300 dark:border-slate-700 rounded-lg">
               {Object.entries(CATEGORIES).filter(([k]) => k !== 'notice' || user.role === 'admin').map(([k, v]) => (
                 <option value={k} selected={k === category}>{v}</option>
               ))}
@@ -142,7 +142,7 @@ communityRoutes.get('/new', requireAuth, async (c) => {
           </div>
           <div>
             <label class="block text-sm font-bold mb-1">관련 챕터 (선택)</label>
-            <select name="chapter_id" class="w-full px-4 py-2.5 border border-slate-300 rounded-lg">
+            <select name="chapter_id" class="w-full px-4 py-2.5 border border-slate-300 dark:border-slate-700 rounded-lg">
               <option value="">선택 안함</option>
               {(chapters.results as any[]).map(ch => (
                 <option value={ch.id} selected={String(ch.id) === chapterId}>제{ch.chapter_num}장. {ch.title}</option>
@@ -151,15 +151,15 @@ communityRoutes.get('/new', requireAuth, async (c) => {
           </div>
           <div>
             <label class="block text-sm font-bold mb-1">제목 *</label>
-            <input type="text" name="title" required class="w-full px-4 py-2.5 border border-slate-300 rounded-lg" />
+            <input type="text" name="title" required class="w-full px-4 py-2.5 border border-slate-300 dark:border-slate-700 rounded-lg" />
           </div>
           <div>
             <label class="block text-sm font-bold mb-1">내용 *</label>
-            <textarea name="content" rows={10} required class="w-full px-4 py-2.5 border border-slate-300 rounded-lg resize-y" placeholder="궁금한 점이나 공유할 내용을 작성해주세요"></textarea>
+            <textarea name="content" rows={10} required class="w-full px-4 py-2.5 border border-slate-300 dark:border-slate-700 rounded-lg resize-y" placeholder="궁금한 점이나 공유할 내용을 작성해주세요"></textarea>
           </div>
           <div class="flex gap-2">
             <button type="submit" class="flex-1 bg-primary hover:bg-secondary text-white font-bold py-3 rounded-lg">게시하기</button>
-            <a href="/community" class="px-6 py-3 bg-slate-100 rounded-lg font-bold text-slate-600 hover:bg-slate-200">취소</a>
+            <a href="/community" class="px-6 py-3 bg-slate-100 dark:bg-slate-800 rounded-lg font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700">취소</a>
           </div>
         </form>
       </div>
@@ -218,19 +218,19 @@ communityRoutes.get('/post/:id', async (c) => {
     <>
       <Header user={user} current="community" />
       <div class="max-w-3xl mx-auto px-4 py-8">
-        <a href={`/community?category=${post.category}`} class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-primary mb-4">
+        <a href={`/community?category=${post.category}`} class="inline-flex items-center gap-1 text-sm text-slate-500 dark:text-slate-400 hover:text-primary mb-4">
           <i class="fa-solid fa-arrow-left"></i> 목록
         </a>
 
         {/* 본문 */}
-        <article class="bg-white rounded-2xl p-6 border border-slate-200 mb-4">
+        <article class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 mb-4">
           <div class="flex items-center gap-2 text-xs mb-3 flex-wrap">
-            <span class="bg-accent text-primary px-2 py-0.5 rounded font-bold">{CATEGORIES[post.category]}</span>
-            {post.chapter_num && <span class="bg-slate-100 text-slate-600 px-2 py-0.5 rounded">제{post.chapter_num}장</span>}
+            <span class="bg-accent dark:bg-primary-900/30 text-primary px-2 py-0.5 rounded font-bold">{CATEGORIES[post.category]}</span>
+            {post.chapter_num && <span class="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-2 py-0.5 rounded">제{post.chapter_num}장</span>}
             {post.is_solved ? <span class="bg-brand-green text-white px-2 py-0.5 rounded">✓ 해결됨</span> : null}
           </div>
-          <h1 class="text-2xl font-black text-dark-text mb-4">{post.title}</h1>
-          <div class="flex items-center gap-3 pb-4 border-b border-slate-100 mb-4">
+          <h1 class="text-2xl font-black text-dark-text dark:text-slate-100 mb-4">{post.title}</h1>
+          <div class="flex items-center gap-3 pb-4 border-b border-slate-100 dark:border-slate-800 mb-4">
             <div class="w-10 h-10 rounded-full bg-gradient-to-br from-secondary to-primary text-white flex items-center justify-center font-black">
               {post.author_name.charAt(0)}
             </div>
@@ -240,7 +240,7 @@ communityRoutes.get('/post/:id', async (c) => {
                 {post.author_role === 'instructor' && <span class="text-[10px] bg-secondary text-white px-1.5 py-0.5 rounded">강사</span>}
                 {post.author_role === 'admin' && <span class="text-[10px] bg-brand-orange text-white px-1.5 py-0.5 rounded">ADMIN</span>}
               </div>
-              <div class="text-xs text-slate-500">
+              <div class="text-xs text-slate-500 dark:text-slate-400">
                 {post.author_affiliation} · {new Date(post.created_at).toLocaleString('ko-KR')} · 조회 {post.view_count}
               </div>
             </div>
@@ -249,8 +249,8 @@ communityRoutes.get('/post/:id', async (c) => {
         </article>
 
         {/* 댓글 */}
-        <div class="bg-white rounded-2xl p-6 border border-slate-200">
-          <h3 class="font-black text-dark-text mb-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800">
+          <h3 class="font-black text-dark-text dark:text-slate-100 mb-4">
             <i class="fa-regular fa-comment text-primary mr-1"></i> 댓글 {(comments.results as any[]).length}개
           </h3>
           <div class="space-y-4 mb-6">
@@ -263,22 +263,22 @@ communityRoutes.get('/post/:id', async (c) => {
                   <span class="font-bold text-sm">{co.author_name}</span>
                   {co.author_role === 'instructor' && <span class="text-[10px] bg-secondary text-white px-1.5 py-0.5 rounded">강사</span>}
                   {co.is_accepted ? <span class="text-[10px] bg-brand-green text-white px-1.5 py-0.5 rounded"><i class="fa-solid fa-check"></i> 채택</span> : null}
-                  <span class="text-xs text-slate-400 ml-auto">{new Date(co.created_at).toLocaleString('ko-KR')}</span>
+                  <span class="text-xs text-slate-400 dark:text-slate-500 ml-auto">{new Date(co.created_at).toLocaleString('ko-KR')}</span>
                 </div>
-                <div class="text-sm text-slate-700 whitespace-pre-wrap">{co.content}</div>
+                <div class="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap">{co.content}</div>
               </div>
             ))}
           </div>
 
           {user ? (
             <form method="POST" action={`/community/post/${postId}/comment`}>
-              <textarea name="content" rows={3} required placeholder="답변이나 의견을 남겨주세요" class="w-full px-4 py-3 border border-slate-300 rounded-lg resize-none focus:ring-2 focus:ring-primary"></textarea>
+              <textarea name="content" rows={3} required placeholder="답변이나 의견을 남겨주세요" class="w-full px-4 py-3 border border-slate-300 dark:border-slate-700 rounded-lg resize-none focus:ring-2 focus:ring-primary"></textarea>
               <button type="submit" class="mt-2 px-6 py-2 bg-primary text-white font-bold rounded-lg hover:bg-secondary">
                 댓글 작성
               </button>
             </form>
           ) : (
-            <div class="text-center p-4 bg-slate-50 rounded-lg text-sm text-slate-500">
+            <div class="text-center p-4 bg-slate-50 dark:bg-slate-950 rounded-lg text-sm text-slate-500 dark:text-slate-400">
               댓글 작성은 <a href="/login" class="text-primary font-bold">로그인</a> 후 가능합니다.
             </div>
           )}

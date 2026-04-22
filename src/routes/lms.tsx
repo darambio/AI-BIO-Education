@@ -83,7 +83,7 @@ lmsRoutes.get('/chapter/:id', async (c) => {
                     <i class="fa-solid fa-check-circle mr-2"></i> 완료
                   </span>
                 ) : (
-                  <button onclick="markComplete()" class="px-4 py-2 bg-white text-primary font-bold rounded-lg hover:bg-yellow-300">
+                  <button onclick="markComplete()" class="px-4 py-2 bg-white dark:bg-slate-900 text-primary font-bold rounded-lg hover:bg-yellow-300">
                     <i class="fa-solid fa-check mr-2"></i> 완료 표시
                   </button>
                 )}
@@ -106,22 +106,22 @@ lmsRoutes.get('/chapter/:id', async (c) => {
           )}
 
           {/* 챕터 소개 */}
-          <div class="bg-white rounded-2xl p-6 border border-slate-200">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800">
             <div class="flex items-center gap-2 mb-3">
               <span class="text-xs font-bold px-2 py-1 rounded" style={`background:${chapter.module_color}20; color:${chapter.module_color}`}>
                 {chapter.level === 'beginner' ? '초급' : chapter.level === 'intermediate' ? '중급' : '고급'}
               </span>
-              <span class="text-xs text-slate-500">
+              <span class="text-xs text-slate-500 dark:text-slate-400">
                 <i class="fa-regular fa-clock"></i> {Math.floor(chapter.duration_minutes/60)}시간 {chapter.duration_minutes%60}분
               </span>
             </div>
-            <h2 class="text-xl font-black text-dark-text mb-3">챕터 소개</h2>
-            <p class="text-slate-600 leading-relaxed mb-4">{chapter.description}</p>
+            <h2 class="text-xl font-black text-dark-text dark:text-slate-100 mb-3">챕터 소개</h2>
+            <p class="text-slate-600 dark:text-slate-400 leading-relaxed mb-4">{chapter.description}</p>
             <div>
-              <h3 class="text-sm font-bold text-slate-700 mb-2">학습 목표</h3>
+              <h3 class="text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">학습 목표</h3>
               <ul class="space-y-2">
                 {objectives.map((obj: string) => (
-                  <li class="flex items-start gap-2 text-sm text-slate-600">
+                  <li class="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-400">
                     <i class="fa-solid fa-circle-check text-brand-green mt-1"></i>
                     <span>{obj}</span>
                   </li>
@@ -132,8 +132,8 @@ lmsRoutes.get('/chapter/:id', async (c) => {
 
           {/* 레슨 섹션들 */}
           {(lessons.results as any[]).map((lesson: any, idx: number) => (
-            <div id={`lesson-${lesson.id}`} class="bg-white rounded-2xl p-6 border border-slate-200 scroll-mt-20">
-              <div class="flex items-center gap-3 mb-4 pb-4 border-b border-slate-100">
+            <div id={`lesson-${lesson.id}`} class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 scroll-mt-20">
+              <div class="flex items-center gap-3 mb-4 pb-4 border-b border-slate-100 dark:border-slate-800">
                 <div class="w-10 h-10 rounded-lg flex items-center justify-center font-black text-sm flex-shrink-0"
                   style={
                     lesson.type === 'theory' ? 'background:#e3f2fd; color:#1565c0'
@@ -145,12 +145,12 @@ lmsRoutes.get('/chapter/:id', async (c) => {
                    : <i class="fa-solid fa-flask"></i>}
                 </div>
                 <div class="flex-1">
-                  <div class="text-xs font-bold text-slate-400 uppercase">
+                  <div class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase">
                     {lesson.type === 'theory' ? '이론' : lesson.type === 'code' ? '코드 예제' : lesson.type === 'practice' ? '실습' : '읽기'}
                   </div>
-                  <h3 class="text-lg font-black text-dark-text">{idx + 1}. {lesson.title}</h3>
+                  <h3 class="text-lg font-black text-dark-text dark:text-slate-100">{idx + 1}. {lesson.title}</h3>
                 </div>
-                <span class="text-xs text-slate-500 whitespace-nowrap"><i class="fa-regular fa-clock"></i> {lesson.duration_minutes}분</span>
+                <span class="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap"><i class="fa-regular fa-clock"></i> {lesson.duration_minutes}분</span>
               </div>
               <div class="prose prose-slate max-w-none text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: lesson.content || '' }}></div>
               {lesson.code_snippet && (
@@ -173,11 +173,11 @@ lmsRoutes.get('/chapter/:id', async (c) => {
           ))}
 
           {/* 실습 환경 (Pyodide) */}
-          <div class="bg-white rounded-2xl p-6 border border-slate-200">
-            <h2 class="text-xl font-black text-dark-text mb-3 flex items-center gap-2">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800">
+            <h2 class="text-xl font-black text-dark-text dark:text-slate-100 mb-3 flex items-center gap-2">
               <i class="fa-solid fa-terminal text-primary"></i> 웹 Python 실습 환경
             </h2>
-            <p class="text-sm text-slate-600 mb-4">아래 에디터에서 Python 코드를 바로 실행해볼 수 있습니다. (Pyodide 기반)</p>
+            <p class="text-sm text-slate-600 dark:text-slate-400 mb-4">아래 에디터에서 Python 코드를 바로 실행해볼 수 있습니다. (Pyodide 기반)</p>
             <div class="bg-slate-900 rounded-lg overflow-hidden">
               <div class="flex items-center justify-between bg-slate-800 text-white px-4 py-2 text-xs">
                 <span class="font-mono"><i class="fa-brands fa-python text-yellow-300 mr-1"></i> main.py</span>
@@ -224,7 +224,7 @@ print(f"최대: {expression.max():.2f} ({genes[expression.argmax()]})")
                       <div class="text-xs text-white/70">최근 응시</div>
                     </div>
                   ) : null}
-                  <a href={`/learn/quiz/${quiz.id}`} class="mt-3 inline-block px-6 py-3 bg-white text-primary font-black rounded-lg hover:bg-yellow-300">
+                  <a href={`/learn/quiz/${quiz.id}`} class="mt-3 inline-block px-6 py-3 bg-white dark:bg-slate-900 text-primary font-black rounded-lg hover:bg-yellow-300">
                     {quizAttempt ? '재도전' : '퀴즈 응시'} →
                   </a>
                 </div>
@@ -235,15 +235,15 @@ print(f"최대: {expression.max():.2f} ({genes[expression.argmax()]})")
           {/* 이전/다음 챕터 네비게이션 */}
           <div class="flex gap-3">
             {prevChapter ? (
-              <a href={`/learn/chapter/${prevChapter.id}`} class="flex-1 p-4 bg-white hover:bg-slate-50 rounded-xl border border-slate-200 group">
-                <div class="text-xs text-slate-500 mb-1"><i class="fa-solid fa-arrow-left mr-1"></i> 이전 챕터</div>
-                <div class="font-bold text-dark-text truncate group-hover:text-primary">제{prevChapter.chapter_num}장. {prevChapter.title}</div>
+              <a href={`/learn/chapter/${prevChapter.id}`} class="flex-1 p-4 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-800 group">
+                <div class="text-xs text-slate-500 dark:text-slate-400 mb-1"><i class="fa-solid fa-arrow-left mr-1"></i> 이전 챕터</div>
+                <div class="font-bold text-dark-text dark:text-slate-100 truncate group-hover:text-primary">제{prevChapter.chapter_num}장. {prevChapter.title}</div>
               </a>
             ) : <div class="flex-1"></div>}
             {nextChapter ? (
-              <a href={`/learn/chapter/${nextChapter.id}`} class="flex-1 p-4 bg-white hover:bg-slate-50 rounded-xl border border-slate-200 text-right group">
-                <div class="text-xs text-slate-500 mb-1">다음 챕터 <i class="fa-solid fa-arrow-right ml-1"></i></div>
-                <div class="font-bold text-dark-text truncate group-hover:text-primary">제{nextChapter.chapter_num}장. {nextChapter.title}</div>
+              <a href={`/learn/chapter/${nextChapter.id}`} class="flex-1 p-4 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-800 text-right group">
+                <div class="text-xs text-slate-500 dark:text-slate-400 mb-1">다음 챕터 <i class="fa-solid fa-arrow-right ml-1"></i></div>
+                <div class="font-bold text-dark-text dark:text-slate-100 truncate group-hover:text-primary">제{nextChapter.chapter_num}장. {nextChapter.title}</div>
               </a>
             ) : <div class="flex-1"></div>}
           </div>
@@ -253,23 +253,23 @@ print(f"최대: {expression.max():.2f} ({genes[expression.argmax()]})")
         <aside class="lg:col-span-1 space-y-4">
           {/* 진도 */}
           {user && (
-            <div class="bg-white rounded-2xl p-5 border border-slate-200 sticky top-20">
-              <h3 class="text-xs font-black text-slate-500 uppercase tracking-wider mb-3">내 진도</h3>
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 sticky top-20">
+              <h3 class="text-xs font-black text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">내 진도</h3>
               <div class="text-center mb-3">
                 <div class="text-4xl font-black" style={`color:${chapter.module_color}`}>
                   {progress?.progress_percent || 0}%
                 </div>
-                <div class="text-xs text-slate-500">
+                <div class="text-xs text-slate-500 dark:text-slate-400">
                   {progress?.status === 'completed' ? '완료' : progress?.status === 'in_progress' ? '학습 중' : '시작 전'}
                 </div>
               </div>
-              <div class="bg-slate-100 rounded-full h-2 overflow-hidden mb-4">
+              <div class="bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden mb-4">
                 <div class="h-full transition-all" style={`width:${progress?.progress_percent || 0}%; background:${chapter.module_color}`}></div>
               </div>
               <div class="space-y-2 text-xs">
                 {(lessons.results as any[]).map((l: any, i: number) => (
-                  <a href={`#lesson-${l.id}`} class="flex items-center gap-2 text-slate-600 hover:text-primary">
-                    <span class="w-5 h-5 rounded-full bg-slate-100 flex items-center justify-center text-[10px] font-bold">{i+1}</span>
+                  <a href={`#lesson-${l.id}`} class="flex items-center gap-2 text-slate-600 dark:text-slate-400 hover:text-primary">
+                    <span class="w-5 h-5 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-[10px] font-bold">{i+1}</span>
                     <span class="truncate flex-1">{l.title}</span>
                   </a>
                 ))}
@@ -278,11 +278,11 @@ print(f"최대: {expression.max():.2f} ({genes[expression.argmax()]})")
           )}
 
           {/* 챕터 Q&A 링크 */}
-          <div class="bg-accent rounded-2xl p-5">
+          <div class="bg-accent dark:bg-primary-900/30 rounded-2xl p-5">
             <h3 class="text-xs font-black text-primary uppercase tracking-wider mb-3">
               <i class="fa-solid fa-comments mr-1"></i> 챕터 Q&A
             </h3>
-            <p class="text-xs text-slate-600 mb-3">이 챕터에 대해 질문이 있나요?</p>
+            <p class="text-xs text-slate-600 dark:text-slate-400 mb-3">이 챕터에 대해 질문이 있나요?</p>
             <a href={`/community?chapter=${chapter.id}`} class="block text-center px-4 py-2 bg-primary text-white text-sm font-bold rounded-lg hover:bg-secondary">
               질문/토론 보기
             </a>
@@ -290,14 +290,14 @@ print(f"최대: {expression.max():.2f} ({genes[expression.argmax()]})")
 
           {/* Colab 바로가기 */}
           {chapter.colab_url && (
-            <a href={chapter.colab_url} target="_blank" class="block bg-white rounded-2xl p-5 border border-slate-200 hover:shadow-lg transition">
+            <a href={chapter.colab_url} target="_blank" class="block bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 hover:shadow-lg transition">
               <div class="flex items-center gap-3">
                 <div class="w-10 h-10 rounded-lg bg-[#F9AB00] text-white flex items-center justify-center">
                   <i class="fa-brands fa-google text-lg"></i>
                 </div>
                 <div>
-                  <div class="font-bold text-sm text-dark-text">Colab 실습</div>
-                  <div class="text-xs text-slate-500">클라우드에서 실행</div>
+                  <div class="font-bold text-sm text-dark-text dark:text-slate-100">Colab 실습</div>
+                  <div class="text-xs text-slate-500 dark:text-slate-400">클라우드에서 실행</div>
                 </div>
               </div>
             </a>
@@ -393,17 +393,17 @@ lmsRoutes.get('/quiz/:id', async (c) => {
     <>
       <Header user={user} current="dashboard" />
       <div class="max-w-3xl mx-auto px-4 py-8">
-        <a href={`/learn/chapter/${quiz.chapter_id}`} class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-primary mb-4">
+        <a href={`/learn/chapter/${quiz.chapter_id}`} class="inline-flex items-center gap-1 text-sm text-slate-500 dark:text-slate-400 hover:text-primary mb-4">
           <i class="fa-solid fa-arrow-left"></i> 챕터로 돌아가기
         </a>
 
-        <div class="bg-white rounded-2xl p-6 border border-slate-200 mb-6">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 mb-6">
           <div class="text-xs font-bold tracking-widest mb-2" style={`color:${quiz.module_color}`}>
             제{quiz.chapter_num}장 퀴즈
           </div>
-          <h1 class="text-2xl font-black text-dark-text mb-2">{quiz.title}</h1>
-          <p class="text-sm text-slate-600 mb-4">{quiz.description}</p>
-          <div class="flex flex-wrap gap-4 text-xs text-slate-600 pt-4 border-t border-slate-100">
+          <h1 class="text-2xl font-black text-dark-text dark:text-slate-100 mb-2">{quiz.title}</h1>
+          <p class="text-sm text-slate-600 dark:text-slate-400 mb-4">{quiz.description}</p>
+          <div class="flex flex-wrap gap-4 text-xs text-slate-600 dark:text-slate-400 pt-4 border-t border-slate-100 dark:border-slate-800">
             <span><i class="fa-regular fa-clock text-primary mr-1"></i> 제한시간: {quiz.time_limit_minutes}분</span>
             <span><i class="fa-solid fa-trophy text-primary mr-1"></i> 합격 점수: {quiz.passing_score}점</span>
             <span><i class="fa-solid fa-list text-primary mr-1"></i> 문항 수: {(questions.results as any[]).length}개</span>
@@ -415,21 +415,21 @@ lmsRoutes.get('/quiz/:id', async (c) => {
           {(questions.results as any[]).map((q: any, idx: number) => {
             const opts = JSON.parse(q.options || '[]')
             return (
-              <div class="bg-white rounded-2xl p-6 border border-slate-200">
+              <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800">
                 <div class="flex items-start gap-3 mb-4">
                   <div class="w-9 h-9 rounded-lg bg-primary text-white font-black flex items-center justify-center flex-shrink-0">
                     {idx + 1}
                   </div>
                   <div class="flex-1">
-                    <div class="text-xs text-slate-400 mb-1">{q.points}점</div>
-                    <div class="font-bold text-dark-text">{q.question}</div>
+                    <div class="text-xs text-slate-400 dark:text-slate-500 mb-1">{q.points}점</div>
+                    <div class="font-bold text-dark-text dark:text-slate-100">{q.question}</div>
                   </div>
                 </div>
                 <div class="space-y-2 ml-12">
                   {opts.map((opt: string, oi: number) => (
-                    <label class="flex items-center gap-3 p-3 border border-slate-200 rounded-lg cursor-pointer hover:bg-slate-50 has-[:checked]:bg-accent has-[:checked]:border-primary">
+                    <label class="flex items-center gap-3 p-3 border border-slate-200 dark:border-slate-800 rounded-lg cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 has-[:checked]:bg-accent has-[:checked]:border-primary">
                       <input type="radio" name={`q_${q.id}`} value={String(oi)} class="text-primary" required />
-                      <span class="text-sm"><span class="font-bold text-slate-400 mr-2">{['A','B','C','D','E'][oi]}</span>{opt}</span>
+                      <span class="text-sm"><span class="font-bold text-slate-400 dark:text-slate-500 mr-2">{['A','B','C','D','E'][oi]}</span>{opt}</span>
                     </label>
                   ))}
                 </div>
@@ -462,14 +462,14 @@ lmsRoutes.get('/quiz/:id', async (c) => {
           const data = await res.json();
           const resultDiv = document.getElementById('result');
           resultDiv.innerHTML = \`
-            <div class="bg-white rounded-2xl p-8 border-2 \${data.passed ? 'border-green-500' : 'border-red-500'} text-center">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-8 border-2 \${data.passed ? 'border-green-500' : 'border-red-500'} text-center">
               <div class="text-6xl mb-4">\${data.passed ? '🎉' : '💪'}</div>
               <div class="text-5xl font-black mb-2 \${data.passed ? 'text-brand-green' : 'text-red-500'}">\${data.percentage}점</div>
               <div class="text-lg font-bold mb-2">\${data.passed ? '합격!' : '불합격'}</div>
-              <div class="text-sm text-slate-600 mb-6">\${data.score} / \${data.total_points} 점</div>
+              <div class="text-sm text-slate-600 dark:text-slate-400 mb-6">\${data.score} / \${data.total_points} 점</div>
               <div class="flex gap-2 justify-center">
                 <a href="/learn/chapter/${quiz.chapter_id}" class="px-5 py-2 bg-primary text-white rounded-lg font-bold">챕터로</a>
-                <button onclick="location.reload()" class="px-5 py-2 bg-slate-200 rounded-lg font-bold">다시 풀기</button>
+                <button onclick="location.reload()" class="px-5 py-2 bg-slate-200 dark:bg-slate-800 rounded-lg font-bold">다시 풀기</button>
               </div>
             </div>
           \`;
